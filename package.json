@@ -1,0 +1,29 @@
+{
+  "name": "tour-de-table",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run src",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "^0.562.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5.9",
+    "vite": "^7.3",
+    "vitest": "^4",
+    "@playwright/test": "^1.57",
+    "vite-plugin-pwa": "^1.2",
+    "@fontsource/nunito-sans": "^5",
+    "@fontsource/fraunces": "^5",
+    "prettier": "^3"
+  }
+}

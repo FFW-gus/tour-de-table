@@ -1,0 +1,9 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.zip
+*.log
+Apercu*.png
+Tour-de-Table.html
+.DS_Store

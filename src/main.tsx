@@ -1,0 +1,914 @@
+import { createRoot } from "react-dom/client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { registerSW } from "virtual:pwa-register";
+import "@fontsource/nunito-sans/latin-600.css";
+import "@fontsource/nunito-sans/latin-800.css";
+import "@fontsource/fraunces/latin-700.css";
+import "./style.css";
+import {
+  ArrowRight,
+  Plus,
+  Minus,
+  RotateCw,
+  RotateCcw,
+  List,
+  History,
+  Settings,
+  Users,
+  ChevronDown,
+  X,
+  Undo2,
+  Trash2,
+  Copy,
+  Pencil,
+  Trophy,
+  Check,
+  Ellipsis,
+  BookOpen,
+  House,
+  Download,
+  Upload,
+  Spade,
+} from "lucide-react";
+import { load, parse, save, type State } from "./storage";
+import { create, resize, record, reopen, type Match } from "./matches";
+import { scores, validate } from "./scores";
+import { basic, flip, type Game } from "./rules";
+import { guest, uid, type Player } from "./players";
+import { stats } from "./stats";
+import { Board } from "./board";
+import { Avatar } from "./art";
+import { GameForm, PlayerForm } from "./forms";
+
+const update: (reload?: boolean) => Promise<void> =
+  location.protocol === "file:"
+    ? async () => {}
+    : registerSW({
+        onNeedRefresh() {
+          if (
+            confirm("Mise à jour disponible. Recharger la partie sauvegardée ?")
+          )
+            update(true);
+        },
+      });
+function Modal({
+  title,
+  children,
+  close,
+}: {
+  title: string;
+  children: ReactNode;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    const input = el.querySelector<HTMLInputElement>(
+      "input[autofocus],input[data-focus]",
+    );
+    input?.focus();
+    input?.select();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <section>
+        <div className="row">
+          <h2>{title}</h2>
+          <button aria-label="Fermer" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </section>
+    </dialog>
+  );
+}
+const duration = (m: Match) =>
+  Math.max(1, Math.round((m.end - m.start) / 60000)) + " min";
+const date = (m: Match) =>
+  new Date(m.start).toLocaleString("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+function Ranking({ m }: { m: Match }) {
+  const { totals, leaders, order } = scores(m);
+  return (
+    <>
+      <div className="win">
+        <Trophy />
+        <h2>
+          {leaders.length > 1
+            ? "Égalité"
+            : m.players[leaders[0]].name + " gagne !"}
+        </h2>
+        {m.game.name} · {duration(m)} · {date(m)}
+      </div>
+      {order.map((i) => (
+        <div key={i} className="row">
+          <b>{1 + order.findIndex((k) => totals[k] === totals[i])}</b>
+          <Avatar p={m.players[i]} />
+          <strong className="grow">{m.players[i].name}</strong>
+          {totals[i]} pts
+        </div>
+      ))}
+    </>
+  );
+}
+function Rounds({
+  m,
+  edit,
+}: {
+  m: Match;
+  edit?: (i: number, r: number) => void;
+}) {
+  return (
+    <>
+      {m.rounds.map((row, r) => (
+        <details key={r}>
+          <summary>Manche {r + 1}</summary>
+          {row.map((v, i) => (
+            <button key={i} disabled={!edit} onClick={() => edit?.(i, r)}>
+              {m.players[i].name}
+              <span className="grow" />
+              {v} pts {edit && <Pencil />}
+            </button>
+          ))}
+        </details>
+      ))}
+    </>
+  );
+}
+function App() {
+  const [s, set] = useState(load),
+    [page, P] = useState(""),
+    [i, I] = useState(0),
+    [r, R] = useState(0),
+    [old, O] = useState(""),
+    [profile, F] = useState<Player>(guest(0)),
+    [game, G] = useState(basic),
+    [filter, L] = useState(""),
+    [past, U] = useState<Match[]>([]),
+    [error, E] = useState(false);
+  const m = s.current,
+    g = m.game,
+    ps = m.players,
+    n = ps.length,
+    playing = !!m.start,
+    { totals, complete } = scores(m),
+    p = ps[i],
+    previous = r < m.rounds.length,
+    entry = previous ? old : m.inputs[i],
+    canRemove = n > (g.min || 1);
+  const close = () => P("");
+  function commit(changes: Partial<State>) {
+    const next = { ...s, ...changes };
+    try {
+      save(next);
+      E(false);
+    } catch {
+      E(true);
+    }
+    set(next);
+  }
+  function change(current: Match, undo = false) {
+    if (undo) U([...past.slice(-49), m]);
+    commit({ current });
+    close();
+  }
+  function setup(game: Game, players?: Player[], reverse = false) {
+    if (
+      playing &&
+      !confirm("Remplacer la partie en cours et perdre ses scores ?")
+    )
+      return;
+    U([]);
+    change(create(game, players, reverse));
+  }
+  function swap(a: number, b: number) {
+    const players = ps.slice();
+    [players[a], players[b]] = [players[b], players[a]];
+    change({ ...m, players });
+  }
+  function select(k: number, row = m.rounds.length) {
+    I(k);
+    R(row);
+    if (playing) {
+      O(String(m.rounds[row]?.[k] ?? ""));
+      const inputs = m.inputs.slice();
+      if (!inputs[k] && m.draft[k] !== null) inputs[k] = String(m.draft[k]);
+      commit({ current: { ...m, inputs } });
+    } else F(ps[k]);
+    P(playing ? "score" : "seat");
+  }
+  function input(v: string) {
+    if (!(g.negative ? /^-?\d{0,9}$/ : /^\d{0,9}$/).test(v)) return;
+    if (previous) return O(v);
+    const inputs = m.inputs.slice();
+    inputs[i] = v;
+    commit({ current: { ...m, inputs } });
+  }
+  function point(v: string) {
+    if (
+      !/^-?\d+$/.test(v) ||
+      !Number.isSafeInteger(+v) ||
+      (!g.negative && +v < 0)
+    )
+      return alert("Score invalide");
+    const next = record(m, i, +v, r);
+    change(next, true);
+    if (previous) P("rounds");
+  }
+  function finish(manual = false) {
+    if (!complete) return;
+    if (
+      m.inputs.some((x, k) => x && x !== String(m.draft[k])) &&
+      !confirm(
+        "Ignorer les corrections non validées et conserver les points affichés ?",
+      )
+    )
+      return;
+    const next = validate(m, manual);
+    if (next.end) {
+      U([]);
+      commit({
+        history: [next, ...s.history],
+        current: create(g, ps, m.reverse),
+      });
+      I(0);
+      P("winner");
+    } else {
+      change(next, true);
+      if (
+        next.manual ||
+        (g.target && Math.max(...totals) >= g.target) ||
+        (g.limit && next.rounds.length >= g.limit)
+      )
+        alert("Égalité en tête. Tous les joueurs continuent.");
+    }
+  }
+  function remove(k: number) {
+    if (canRemove && confirm("Retirer " + ps[k].name + " de la table ?"))
+      change(
+        resize(
+          m,
+          ps.filter((_, j) => k !== j),
+        ),
+      );
+  }
+  function editGame(v: Game) {
+    G(v);
+    P("game");
+  }
+  function saveGame(v: Game) {
+    const games = [...s.games.filter((x) => x.id !== v.id), v];
+    commit({
+      games,
+      ...(!playing && g.id === v.id ? { current: create(v) } : {}),
+    });
+    P("catalog");
+  }
+  const games = [flip, ...s.games];
+  const catalog = (
+    <>
+      {games.map((x) => (
+        <div className="row" key={x.id}>
+          <button
+            className="grow start"
+            onClick={() =>
+              setup(
+                x,
+                ps.length >= (x.min || 1) && ps.length <= (x.max || Infinity)
+                  ? ps
+                  : undefined,
+                m.reverse,
+              )
+            }
+          >
+            <span className="badge" style={{ background: x.color }}>
+              {x.icon}
+            </span>
+            {x.name}
+          </button>
+          {x.id !== "flip" && (
+            <button aria-label="Modifier" onClick={() => editGame(x)}>
+              <Pencil />
+            </button>
+          )}
+          <button
+            aria-label="Dupliquer"
+            onClick={() =>
+              editGame({ ...x, id: "", name: x.name + " (copie)" })
+            }
+          >
+            <Copy />
+          </button>
+          {x.id !== "flip" && (
+            <button
+              aria-label="Supprimer"
+              onClick={() => {
+                if (confirm("Supprimer ce jeu du catalogue ?"))
+                  commit({
+                    games: s.games.filter((a) => a.id !== x.id),
+                    ...(!playing && g.id === x.id
+                      ? { current: create(flip) }
+                      : {}),
+                  });
+              }}
+            >
+              <Trash2 />
+            </button>
+          )}
+        </div>
+      ))}
+      <button onClick={() => editGame(basic)}>
+        <Plus />
+        Créer un jeu
+      </button>
+    </>
+  );
+  const home = () => P("home");
+  const modal = (title: string, content: ReactNode) => (
+    <Modal key={page} title={title} close={close}>
+      {content}
+    </Modal>
+  );
+  const history = s.history.filter((x) => !filter || x.game.id === filter);
+  const saved = s.history[i];
+  return (
+    <div className="app" data-theme={s.theme}>
+      <header>
+        <nav>
+          <button className="brand" onClick={home}>
+            <span className="mark">
+              <Spade />
+            </span>
+            Tour de Table
+          </button>
+          {!playing && (
+            <button aria-label="Joueurs" onClick={() => P("profiles")}>
+              <Users />
+              <span>Joueurs</span>
+            </button>
+          )}
+          <button
+            aria-label="Historique"
+            onClick={() => {
+              L("");
+              P("history");
+            }}
+          >
+            <History />
+            <span>Historique</span>
+          </button>
+          <button aria-label="Paramètres" onClick={() => P("settings")}>
+            <Settings />
+          </button>
+          {playing && (
+            <button
+              aria-label="Annuler"
+              disabled={!past.length}
+              onClick={() => {
+                if (confirm("Annuler la dernière action ?")) {
+                  change(past.at(-1)!);
+                  U(past.slice(0, -1));
+                }
+              }}
+            >
+              <Undo2 />
+            </button>
+          )}
+        </nav>
+      </header>
+      {error && (
+        <aside>
+          Échec de sauvegarde locale. Exportez vos données avant de quitter.
+        </aside>
+      )}
+      <main>
+        <div className="toolbar">
+          <button
+            className="title"
+            onClick={() => P(playing ? "menu" : "catalog")}
+          >
+            <span className="badge" style={{ background: g.color }}>
+              {g.icon}
+            </span>
+            {g.name}
+            {playing ? <Ellipsis /> : <ChevronDown />}
+          </button>
+          <div className="tabs">
+            {[false, true].map((list) => (
+              <button
+                key={+list}
+                aria-pressed={s.list === list}
+                onClick={() => commit({ list })}
+              >
+                {list ? <List /> : <span className="oval" />}
+                {list ? "Liste" : "Table"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Board
+          active={page === "score" || page === "seat" ? i : -1}
+          m={m}
+          list={s.list}
+          select={select}
+          goal={() => P("goal")}
+          swap={swap}
+        />
+        <footer>
+          {!playing ? (
+            <>
+              <div className="controls">
+                <div className="counter">
+                  <button
+                    aria-label="Retirer une place"
+                    disabled={!canRemove}
+                    onClick={() => remove(n - 1)}
+                  >
+                    <Minus />
+                  </button>
+                  {n} joueur{n > 1 ? "s" : ""}
+                  <button
+                    aria-label="Ajouter une place"
+                    disabled={!!g.max && n >= g.max}
+                    onClick={() => {
+                      let k = n;
+                      while (ps.some((x) => x.name === guest(k).name)) k++;
+                      change(resize(m, [...ps, guest(k)]));
+                    }}
+                  >
+                    <Plus />
+                  </button>
+                </div>
+                <button onClick={() => change({ ...m, reverse: !m.reverse })}>
+                  {m.reverse ? <RotateCcw /> : <RotateCw />}
+                  {m.reverse ? "Antihoraire" : "Horaire"}
+                </button>
+              </div>
+              <button
+                className="primary"
+                onClick={() => change({ ...m, start: Date.now() })}
+              >
+                Nouvelle partie
+                <ArrowRight />
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => P("rounds")}>
+                <BookOpen />
+                Manches
+              </button>
+              {complete ? (
+                <>
+                  {g.id !== "flip" && (
+                    <button
+                      onClick={() =>
+                        confirm("Terminer après cette manche ?") && finish(true)
+                      }
+                    >
+                      Terminer
+                    </button>
+                  )}
+                  <button className="primary" onClick={() => finish()}>
+                    Valider la manche
+                    <Check />
+                  </button>
+                </>
+              ) : (
+                <button onClick={() => P("menu")}>
+                  <Ellipsis />
+                  Options
+                </button>
+              )}
+            </>
+          )}
+        </footer>
+        {!playing && (
+          <div className="links">
+            <button onClick={() => editGame(basic)}>
+              <Plus />
+              Créer un jeu
+            </button>
+            {s.history.length > 0 && (
+              <button
+                onClick={() =>
+                  setup(
+                    s.history[0].game,
+                    s.history[0].players,
+                    s.history[0].reverse,
+                  )
+                }
+              >
+                Rejouer
+              </button>
+            )}
+          </div>
+        )}
+      </main>
+      {page === "home" &&
+        modal(
+          "Tour de Table",
+          <>
+            {playing && (
+              <button className="primary" onClick={close}>
+                Reprendre la partie
+              </button>
+            )}
+            <button onClick={() => P("catalog")}>Nouvelle partie</button>
+            {catalog}
+            <button onClick={() => P("profiles")}>Mes joueurs</button>
+          </>,
+        )}
+      {page === "catalog" && modal("Choisir un jeu", catalog)}
+      {page === "menu" &&
+        modal(
+          g.name,
+          <>
+            <button onClick={home}>
+              <House />
+              Accueil
+            </button>
+            <button onClick={() => P("rounds")}>Détail des manches</button>
+            <button onClick={() => change({ ...m, reverse: !m.reverse })}>
+              Inverser le sens
+            </button>
+            {g.id !== "flip" && (
+              <button
+                disabled={!complete}
+                onClick={() =>
+                  confirm("Terminer après cette manche ?") && finish(true)
+                }
+              >
+                Terminer après cette manche
+              </button>
+            )}
+            <button onClick={() => setup(g, ps, m.reverse)}>Recommencer</button>
+            <button className="danger" onClick={() => setup(flip)}>
+              Abandonner la partie
+            </button>
+          </>,
+        )}
+      {page === "goal" &&
+        modal(
+          "Objectif de points",
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const target =
+                Number(new FormData(e.currentTarget).get("target")) || null;
+              change({ ...m, game: { ...g, target } });
+            }}
+          >
+            <input
+              data-focus
+              name="target"
+              aria-label="Objectif"
+              type="number"
+              min="1"
+              max="999999999"
+              required={g.id === "flip"}
+              inputMode="numeric"
+              defaultValue={g.target ?? ""}
+            />
+            <button className="primary">Valider</button>
+          </form>,
+        )}
+      {page === "game" &&
+        modal(
+          game.id ? "Modifier le jeu" : "Créer un jeu",
+          <GameForm game={game} submit={saveGame} />,
+        )}
+      {page === "profiles" &&
+        modal(
+          "Mes joueurs",
+          <>
+            {s.profiles.map((x) => (
+              <button
+                key={x.id}
+                onClick={() => {
+                  F(x);
+                  P("profile");
+                }}
+              >
+                <Avatar p={x} />
+                {x.name}
+                <Pencil />
+              </button>
+            ))}
+            <button
+              onClick={() => {
+                F({ ...guest(s.profiles.length), name: "" });
+                P("profile");
+              }}
+            >
+              <Plus />
+              Ajouter un joueur
+            </button>
+          </>,
+        )}
+      {(page === "seat" || page === "profile") &&
+        modal(
+          page === "seat" ? "Place " + (i + 1) : "Profil",
+          <PlayerForm
+            p={profile}
+            seat={page === "seat"}
+            profiles={s.profiles}
+            used={ps.map((x) => x.id)}
+            remove={
+              page === "seat"
+                ? canRemove
+                  ? () => remove(i)
+                  : undefined
+                : s.profiles.some((x) => x.id === profile.id)
+                  ? () => {
+                      if (confirm("Supprimer ce profil ?")) {
+                        commit({
+                          profiles: s.profiles.filter(
+                            (x) => x.id !== profile.id,
+                          ),
+                        });
+                        P("profiles");
+                      }
+                    }
+                  : undefined
+            }
+            submit={(v, saveProfile, d) => {
+              const profiles = saveProfile
+                ? [...s.profiles.filter((x) => x.id !== v.id), v]
+                : s.profiles;
+              if (page === "profile") {
+                commit({
+                  profiles,
+                  current: playing
+                    ? m
+                    : { ...m, players: ps.map((x) => (x.id === v.id ? v : x)) },
+                });
+                P("profiles");
+                return;
+              }
+              const players = ps.slice(),
+                k = (i + d + n) % n;
+              players[i] = players[k];
+              players[k] = v;
+              commit({ profiles, current: { ...m, players } });
+              close();
+            }}
+          />,
+        )}
+      {page === "score" &&
+        modal(
+          p.name,
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              point(entry);
+            }}
+          >
+            <div className="row">
+              <Avatar p={p} />
+              <strong>{totals[i]} pts au total</strong>
+            </div>
+            <label>
+              Points de la manche {r + 1}
+              <input
+                data-focus
+                className="score"
+                inputMode="numeric"
+                placeholder="Points"
+                required
+                value={entry}
+                onChange={(e) => input(e.target.value)}
+              />
+            </label>
+            <div className="wrap">
+              {g.negative && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    input(entry.startsWith("-") ? entry.slice(1) : "-" + entry)
+                  }
+                >
+                  ±
+                </button>
+              )}
+              {[g.bonus, -g.penalty].filter(Boolean).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => input(String((Number(entry) || 0) + v))}
+                >
+                  {v > 0 ? "Bonus +" : "Pénalité "}
+                  {v}
+                </button>
+              ))}
+              {g.quick.map((v, k) => (
+                <button key={k} type="button" onClick={() => input(String(v))}>
+                  {v}
+                </button>
+              ))}
+            </div>
+            <div className="row">
+              <button type="button" onClick={() => point("0")}>
+                {g.id === "flip" ? "Bust · 0" : "0 point"}
+              </button>
+              <button className="primary grow">
+                {previous || m.draft[i] !== null ? "Corriger" : "Valider"}
+                <Check />
+              </button>
+            </div>
+          </form>,
+        )}
+      {page === "rounds" &&
+        modal(
+          "Manches",
+          <>
+            <strong>Manche {m.rounds.length + 1} en cours</strong>
+            {ps.map((x, k) => (
+              <button key={x.id} onClick={() => select(k)}>
+                {x.name}
+                <span className="grow" />
+                {m.draft[k] ?? "—"}
+                <Pencil />
+              </button>
+            ))}
+            <Rounds m={m} edit={select} />
+            {!!m.rounds.length && (
+              <button
+                className="danger"
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Rouvrir la dernière manche validée et retirer les saisies de la manche en cours ?",
+                    )
+                  )
+                    change(reopen(m), true);
+                }}
+              >
+                Annuler la dernière manche
+              </button>
+            )}
+          </>,
+        )}
+      {(page === "winner" || page === "detail") &&
+        modal(
+          page === "winner" ? "Partie terminée" : "Résultat",
+          <>
+            <Ranking m={saved} />
+            <button
+              className="primary"
+              onClick={() => {
+                if (playing && !confirm("Remplacer la partie en cours ?"))
+                  return;
+                U([]);
+                change({
+                  ...create(saved.game, saved.players, saved.reverse),
+                  start: Date.now(),
+                });
+              }}
+            >
+              Rejouer
+              <RotateCw />
+            </button>
+            <Rounds m={saved} />
+          </>,
+        )}
+      {page === "history" &&
+        modal(
+          "Historique",
+          <>
+            {!s.history.length ? (
+              "Aucune partie terminée."
+            ) : (
+              <>
+                <select
+                  aria-label="Filtrer par jeu"
+                  value={filter}
+                  onChange={(e) => L(e.target.value)}
+                >
+                  <option value="">Tous les jeux</option>
+                  {[
+                    ...new Map(
+                      s.history.map((x) => [x.game.id, x.game.name]),
+                    ).entries(),
+                  ].map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <details>
+                  <summary>Statistiques · {history.length} partie(s)</summary>
+                  {stats(history).map((x, k) => (
+                    <div className="row" key={k}>
+                      <strong className="grow">{x.name}</strong>
+                      {x.wins} / {x.played} victoires ·{" "}
+                      {Math.round((x.wins / x.played) * 100)} %
+                    </div>
+                  ))}
+                </details>
+                {history.map((x) => (
+                  <button
+                    key={x.id}
+                    onClick={() => {
+                      I(s.history.indexOf(x));
+                      P("detail");
+                    }}
+                  >
+                    {x.game.name} · {date(x)}
+                    <ArrowRight />
+                  </button>
+                ))}
+              </>
+            )}
+          </>,
+        )}
+      {page === "settings" &&
+        modal(
+          "Paramètres",
+          <>
+            <label>
+              Apparence
+              <select
+                value={s.theme}
+                onChange={(e) => commit({ theme: e.target.value })}
+              >
+                <option value="auto">Automatique</option>
+                <option value="clair">Clair</option>
+                <option value="sombre">Sombre</option>
+              </select>
+            </label>
+            <button
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(
+                  new Blob([JSON.stringify(s)], { type: "application/json" }),
+                );
+                a.download = "tour-de-table.json";
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+              }}
+            >
+              <Download />
+              Exporter les données
+            </button>
+            <label className="upload">
+              <Upload />
+              Importer un fichier JSON
+              <input
+                type="file"
+                accept=".json"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    const next = parse(await file.text());
+                    if (
+                      confirm(
+                        "Remplacer toutes les données locales par cette sauvegarde ?",
+                      )
+                    ) {
+                      save(next);
+                      set(next);
+                      U([]);
+                      close();
+                    }
+                  } catch {
+                    alert(
+                      "Import impossible. Vérifiez le fichier et l’espace disponible.",
+                    );
+                  }
+                }}
+              />
+            </label>
+            <small>Données enregistrées uniquement sur cet appareil.</small>
+            <details>
+              <summary>Installer l’application</summary>Sur iPhone, ouvrez le
+              site dans Safari, puis Partager et Sur l’écran d’accueil. Sur
+              Android, ouvrez le menu de Chrome puis Ajouter à l’écran d’accueil
+              ou Installer.
+            </details>
+          </>,
+        )}
+    </div>
+  );
+}
+const root = createRoot(document.getElementById("root")!);
+try {
+  load();
+  root.render(<App />);
+} catch {
+  root.render(<p>Sauvegarde illisible. Données locales conservées.</p>);
+}
