@@ -47,6 +47,8 @@ import { CommunityPanel, ProposalForm } from "./CommunityPanel";
 import { Board } from "./board";
 import { Avatar } from "./art";
 import { GameForm, PlayerForm } from "./forms";
+import { expectedRoundTotal, roundTotal } from "./roundTotal";
+import { EditRoundTotal, RoundTotalStatus } from "./RoundTotalView";
 
 const update: (reload?: boolean) => Promise<void> =
   location.protocol === "file:"
@@ -100,9 +102,11 @@ function Ranking({ m }: { m: Match }) {
 function Rounds({
   m,
   edit,
+  editRound,
 }: {
   m: Match;
   edit?: (i: number, r: number) => void;
+  editRound?: (r: number) => void;
 }) {
   return (
     <>
@@ -110,12 +114,21 @@ function Rounds({
         <details key={r}>
           <summary>Manche {r + 1}</summary>
           {row.map((v, i) => (
-            <button key={i} disabled={!edit} onClick={() => edit?.(i, r)}>
+            <button
+              key={i}
+              disabled={!edit || !!editRound}
+              onClick={() => edit?.(i, r)}
+            >
               {m.players[i].name}
               <span className="grow" />
-              {v} pts {edit && <Pencil />}
+              {v} pts {edit && !editRound && <Pencil />}
             </button>
           ))}
+          {editRound && (
+            <button onClick={() => editRound(r)}>
+              <Pencil /> Corriger la manche
+            </button>
+          )}
         </details>
       ))}
     </>
@@ -160,6 +173,9 @@ function App() {
     previous = r < m.rounds.length,
     entry = previous ? old : m.inputs[i],
     canRemove = n > (g.min || 1);
+  const expected = expectedRoundTotal(g);
+  const canValidate =
+    complete && (expected === undefined || roundTotal(m.draft, expected).valid);
   const close = () => P("");
   function commit(changes: Partial<State>) {
     const next = { ...s, ...changes };
@@ -255,7 +271,7 @@ function App() {
     if (previous) P("rounds");
   }
   function finish(manual = false) {
-    if (!complete) return;
+    if (!canValidate) return;
     if (
       m.inputs.some((x, k) => x && x !== String(m.draft[k])) &&
       !confirm(
@@ -515,6 +531,9 @@ function App() {
               goal={() => P("goal")}
               swap={swap}
             />
+            {playing && expected !== undefined && (
+              <RoundTotalStatus row={m.draft} expected={expected} />
+            )}
             <footer>
               {!playing ? (
                 <>
@@ -562,6 +581,7 @@ function App() {
                     <>
                       {g.id !== "flip" && !Play && (
                         <button
+                          disabled={!canValidate}
                           onClick={() =>
                             confirm("Terminer après cette manche ?") &&
                             finish(true)
@@ -570,7 +590,11 @@ function App() {
                           Terminer
                         </button>
                       )}
-                      <button className="primary" onClick={() => finish()}>
+                      <button
+                        className="primary"
+                        disabled={!canValidate}
+                        onClick={() => finish()}
+                      >
                         Valider la manche
                         <Check />
                       </button>
@@ -705,7 +729,7 @@ function App() {
             </button>
             {g.id !== "flip" && !Play && (
               <button
-                disabled={!complete}
+                disabled={!canValidate}
                 onClick={() =>
                   confirm("Terminer après cette manche ?") && finish(true)
                 }
@@ -905,7 +929,18 @@ function App() {
                 <Pencil />
               </button>
             ))}
-            <Rounds m={m} edit={select} />
+            <Rounds
+              m={m}
+              edit={select}
+              editRound={
+                expected === undefined
+                  ? undefined
+                  : (round) => {
+                      R(round);
+                      P("edit-round-total");
+                    }
+              }
+            />
             {!!m.rounds.length && (
               <button
                 className="danger"
@@ -922,6 +957,27 @@ function App() {
               </button>
             )}
           </>,
+        )}
+      {page === "edit-round-total" &&
+        expected !== undefined &&
+        modal(
+          "Corriger la manche " + (r + 1),
+          <EditRoundTotal
+            match={m}
+            index={r}
+            expected={expected}
+            cancel={() => P("rounds")}
+            save={(row) => {
+              change(
+                {
+                  ...m,
+                  rounds: m.rounds.map((oldRow, i) => (i === r ? row : oldRow)),
+                },
+                true,
+              );
+              P("rounds");
+            }}
+          />,
         )}
       {(page === "winner" || page === "detail") &&
         modal(

@@ -1,6 +1,7 @@
 import type { Match } from "./matches";
 import { engine } from "./engines";
 import { triggered } from "./rules";
+import { expectedRoundTotal, roundTotal } from "./roundTotal";
 export function scores(m: Match) {
   const totals = m.players.map((_, i) =>
     m.rounds.reduce((sum, r) => sum + r[i]!, m.draft[i] ?? 0),
@@ -16,6 +17,9 @@ export function scores(m: Match) {
 export function validate(m: Match, manual = false, now = Date.now()): Match {
   const { complete, leaders, totals } = scores(m);
   if (!complete) throw Error("Manche incomplète");
+  const expected = expectedRoundTotal(m.game);
+  if (expected !== undefined && !roundTotal(m.draft, expected).valid)
+    throw Error(`La manche doit totaliser ${expected} points`);
   const mode = engine(m.game);
   const extra = mode?.advance(m);
   const stop = mode

@@ -102,3 +102,8 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+.round-total {
+  margin: 0.6rem auto;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
