@@ -152,7 +152,9 @@ export function CommunityPanel({
     [form, F] = useState<Game>(),
     [notice, N] = useState(""),
     [busy, B] = useState(false),
-    [offset, O] = useState(0);
+    [offset, O] = useState(0),
+    [adminCaptchaToken, setAdminCaptchaToken] = useState(""),
+    [adminChallenge, setAdminChallenge] = useState(0);
   async function load(page = offset) {
     R(await proposals(moderating, page));
     O(page);
@@ -193,21 +195,28 @@ export function CommunityPanel({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (busy || (captchaSiteKey && !adminCaptchaToken)) return;
             const el = e.currentTarget,
               values = new FormData(el);
             el.reset();
             void action(async () => {
-              const { error } = await admin!.auth.signInWithPassword({
-                email: String(values.get("email")),
-                password: String(values.get("password")),
-              });
-              if (error) throw Error("Accès réservé");
-              if (!(await isAdmin())) {
-                await admin!.auth.signOut({ scope: "local" });
-                throw Error("Accès réservé");
+              try {
+                const { error } = await admin!.auth.signInWithPassword({
+                  email: String(values.get("email")),
+                  password: String(values.get("password")),
+                  options: { captchaToken: adminCaptchaToken || undefined },
+                });
+                if (error) throw Error("Accès réservé");
+                if (!(await isAdmin())) {
+                  await admin!.auth.signOut({ scope: "local" });
+                  throw Error("Accès réservé");
+                }
+                Z(true);
+                await load(0);
+              } finally {
+                setAdminCaptchaToken("");
+                setAdminChallenge((n) => n + 1);
               }
-              Z(true);
-              await load(0);
             });
           }}
         >
@@ -224,7 +233,23 @@ export function CommunityPanel({
               autoComplete="current-password"
             />
           </label>
-          <button className="primary" disabled={busy}>
+          {captchaSiteKey && (
+            <Turnstile
+              key={adminChallenge}
+              siteKey={captchaSiteKey}
+              onSuccess={setAdminCaptchaToken}
+              onExpire={() => setAdminCaptchaToken("")}
+              onError={() => {
+                setAdminCaptchaToken("");
+                N("La vérification anti-spam n’a pas abouti.");
+              }}
+              options={{ size: "flexible", language: "fr" }}
+            />
+          )}
+          <button
+            className="primary"
+            disabled={busy || Boolean(captchaSiteKey && !adminCaptchaToken)}
+          >
             Connexion administrateur
           </button>
         </form>
