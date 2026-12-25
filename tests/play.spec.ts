@@ -13,7 +13,7 @@ test("Saisie libre, correction, reprise, égalité puis victoire", async ({
     await p.locator(".score").fill(String(v));
     await p.locator(".score").press("Enter");
   };
-  await p.getByText("Nouvelle partie").click();
+  await p.getByText("Lancer sur la table").click();
   await score(3, 180);
   await score(3, 200);
   await expect(seat(3)).toContainText("200");
@@ -59,7 +59,7 @@ test("Profil, ordre tactile et jeu personnalisé", async ({ page: p }) => {
   await p.reload();
   await expect(p.locator(".title")).toContainText("Petits dés");
   await p.getByText("Liste", { exact: true }).click();
-  await p.getByText("Nouvelle partie").click();
+  await p.getByText("Lancer sur la table").click();
   await p.locator(".seat").nth(1).click();
   await p.locator(".score").fill("-5");
   await p.getByText("Valider", { exact: true }).click();
@@ -75,7 +75,7 @@ test("Hors connexion après installation du service worker", async ({
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await page.getByText("Nouvelle partie").click();
+  await page.getByText("Lancer sur la table").click();
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator(".seat")).toHaveCount(4);
@@ -85,7 +85,7 @@ test("Hors connexion après installation du service worker", async ({
 });
 
 test("Transfert JSON et reprise de la partie", async ({ page: p }, info) => {
-  await p.getByText("Nouvelle partie").click();
+  await p.getByText("Lancer sur la table").click();
   await p.locator(".seat").nth(2).click();
   await p.locator(".score").fill("87");
   await p.locator(".score").press("Enter");

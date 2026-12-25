@@ -10,20 +10,23 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@marsidev/react-turnstile": "^1.7.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "lucide-react": "^0.562.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "lucide-react": "^0.562.0"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource/fraunces": "^5",
+    "@fontsource/nunito-sans": "^5",
+    "@playwright/test": "^1.57",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "prettier": "^3",
     "typescript": "^5.9",
     "vite": "^7.3",
-    "vitest": "^4",
-    "@playwright/test": "^1.57",
     "vite-plugin-pwa": "^1.2",
-    "@fontsource/nunito-sans": "^5",
-    "@fontsource/fraunces": "^5",
-    "prettier": "^3"
+    "vitest": "^4"
   }
 }

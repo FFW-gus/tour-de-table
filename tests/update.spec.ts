@@ -9,7 +9,7 @@ async function start(p: Page, skull = false) {
     await p.locator(".title").click();
     await p.getByText("Skull King", { exact: false }).click();
   }
-  await p.getByText("Nouvelle partie").click();
+  await p.getByText("Lancer sur la table").click();
 }
 test("Classement indépendant des places après saisie, correction et annulation", async ({
   page: p,
@@ -158,7 +158,7 @@ test("Huit joueurs sur petit écran, défilement limité à la feuille", async (
   await p.locator(".title").click();
   await p.getByText("Skull King", { exact: false }).click();
   for (let i = 0; i < 4; i++) await p.getByLabel("Ajouter une place").click();
-  await p.getByText("Nouvelle partie").click();
+  await p.getByText("Lancer sur la table").click();
   await expect(p.locator(".bids input")).toHaveCount(8);
   await p.getByText("Feuille", { exact: true }).click();
   const sc = p.locator(".scroll");

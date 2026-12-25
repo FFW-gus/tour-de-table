@@ -7,3 +7,5 @@ playwright-report/
 Apercu*.png
 Tour-de-Table.html
 .DS_Store
+.env*
+!.env.example

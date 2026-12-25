@@ -56,7 +56,7 @@ test("Jeu à six en portrait", async ({ page: p }) => {
     await p.getByLabel("Prénom").fill(name);
     await p.getByText("Valider", { exact: true }).click();
   }
-  await p.getByText("Nouvelle partie").click();
+  await p.getByText("Lancer sur la table").click();
   for (const [i, v] of [
     [3, 24],
     [1, 32],

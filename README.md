@@ -1,6 +1,12 @@
 # Tour de Table
 
-Compteur familial en français pour Flip Seven, Skull King et vos propres jeux. React, TypeScript, Vite et PWA. Aucun serveur de données, compte ou suivi publicitaire.
+Compteur familial en français pour Flip Seven, Skull King et vos propres jeux. React, TypeScript, Vite et PWA. Les données de jeu restent sur l’appareil. Le partage de règles passe par un catalogue communautaire Supabase facultatif, sans compte obligatoire pour jouer.
+
+**Nouvelle partie** ouvre le choix du jeu, le nombre de places et la liste des prénoms. Sélectionnez un profil proposé pour reprendre son avatar ou saisissez un prénom. **Configurer sur la table** permet de déplacer les places avant de lancer. **Rejouer avec les mêmes joueurs** reprend le dernier groupe.
+
+**Statistiques** présente les joueurs de la partie, leurs courbes et leurs indicateurs. Les résultats sont calculés sur les manches validées. Pour Flip Seven, le bouton **Bust** mémorise explicitement le Bust. Les manches anciennes dont la source du zéro est inconnue affichent un tiret pour les indicateurs concernés.
+
+Consultez le [guide Supabase](SUPABASE.md) pour activer le partage de jeux, les sessions anonymes, le CAPTCHA et la modération.
 
 ## Classement et Skull King
 
@@ -12,7 +18,7 @@ Choisir **Skull King** dans le catalogue et disposer les joueurs. Les dix manche
 2. Saisir les plis gagnés et les bonus acquis. Un pari positif exact rapporte 20 points par pli. Une erreur coûte 10 points par pli d’écart. À zéro, le gain ou la perte vaut 10 fois le nombre de cartes. Le bonus ne s’applique qu’au pari exact. Vérifier soi-même que les deux alliés ont réussi avant de saisir le Butin. Les plis annulés sont acceptés. Voir les [règles et la FAQ de l’éditeur](https://www.grandpabecksgames.com/pages/skull-king).
 3. **Feuille** conserve les colonnes fixes par joueur. Toucher une case validée pour voir les bonus et corriger une manche de la partie en cours. **Classement** trie les totaux en direct. Après la dixième manche, les meilleures égalités sont partagées. L’historique terminé reste consultable en lecture seule.
 
-Les sauvegardes v1 gardent leur clé et leurs champs. Seules les parties Skull King reçoivent un journal supplémentaire. Les préférences et anciennes parties ne nécessitent aucune conversion. Pour actualiser une installation existante, la rouvrir en ligne et accepter la mise à jour. Ne pas supprimer les données du site.
+Les sauvegardes v1 gardent leur clé et leurs champs. Les nouveaux groupes et les marques de Bust sont des champs facultatifs. Les préférences et anciennes parties ne nécessitent aucune conversion. Pour actualiser une installation existante, la rouvrir en ligne et accepter la mise à jour.
 
 Pour ajouter un jeu spécialisé, enregistrer son moteur dans `src/engines.ts` et ses composants de partie et d’historique dans `src/interfaces.ts`. Le moteur initialise et valide ses détails puis définit la transition et la condition de fin. Les points communs restent dans `draft` et `rounds`. Les jeux personnalisés conservent le moteur générique.
 

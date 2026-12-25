@@ -1,0 +1,104 @@
+.match-stats,
+.name-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.match-stats details summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.match-stats summary b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.match-stats dl {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.match-stats dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.match-stats dd {
+  margin: 0;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.match-chart {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 8px 8px 12px;
+}
+.match-chart svg {
+  width: 100%;
+  height: auto;
+}
+.match-chart svg line {
+  stroke: currentColor;
+  opacity: 0.22;
+}
+.match-chart svg text {
+  fill: currentColor;
+  font: 11px sans-serif;
+}
+.match-chart i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.name-row input {
+  min-width: 0;
+}
+.game-catalog .start {
+  justify-content: flex-start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.game-catalog .start small {
+  display: block;
+  font-size: 0.73rem;
+}
+.game-catalog .row > button:not(.start) {
+  flex: none;
+  padding: 7px;
+  min-width: 38px;
+}
+.community-note {
+  font-size: 0.875rem;
+}
+.community-notice {
+  margin: 0;
+}
+.community-preview {
+  display: grid;
+  gap: 4px;
+}
+.community-preview div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.community-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.community-panel time {
+  display: block;
+}
+.community-panel .row button {
+  flex: 1;
+}
+.community-panel h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

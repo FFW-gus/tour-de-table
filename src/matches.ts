@@ -14,6 +14,7 @@ export type Match = {
   draft: Round;
   inputs: string[];
   skull?: Log;
+  busts?: (boolean | null)[][];
   manual: boolean;
 };
 export function create(game: Game, players?: Player[], reverse = false): Match {
@@ -21,6 +22,7 @@ export function create(game: Game, players?: Player[], reverse = false): Match {
     players?.length ?? Math.max(game.min || 1, Math.min(game.max || 4, 4));
   return {
     ...engine(game)?.init(n),
+    ...(game.id === "flip" ? { busts: [Array(n).fill(null)] } : {}),
     id: uid(),
     game: { ...game },
     players: players ?? Array.from({ length: n }, (_, i) => guest(i)),
@@ -36,11 +38,21 @@ export function create(game: Game, players?: Player[], reverse = false): Match {
 export function resize(m: Match, players: Player[]) {
   return { ...create(m.game, players, m.reverse), id: m.id };
 }
-export function record(m: Match, i: number, v: number, r = m.rounds.length) {
+export function record(
+  m: Match,
+  i: number,
+  v: number,
+  r = m.rounds.length,
+  bust = false,
+) {
   if (!Number.isSafeInteger(v) || (!m.game.negative && v < 0))
     throw Error("Score invalide");
   const next = structuredClone(m);
   (next.rounds[r] ?? next.draft)[i] = v;
+  if (m.game.id === "flip") {
+    next.busts ??= [...m.rounds, m.draft].map((row) => row.map(() => null));
+    next.busts[r][i] = bust && v === 0;
+  }
   if (r === m.rounds.length) next.inputs[i] = "";
   return next;
 }
@@ -48,6 +60,7 @@ export function reopen(m: Match): Match {
   return {
     ...m,
     draft: m.rounds.at(-1)!,
+    ...(m.busts ? { busts: m.busts.slice(0, -1) } : {}),
     rounds: m.rounds.slice(0, -1),
     inputs: m.inputs.map(() => ""),
     manual: false,

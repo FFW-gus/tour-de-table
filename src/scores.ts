@@ -25,6 +25,9 @@ export function validate(m: Match, manual = false, now = Date.now()): Match {
   return {
     ...m,
     ...extra,
+    ...(m.busts && !won
+      ? { busts: [...m.busts, m.players.map(() => null)] }
+      : {}),
     rounds: [...m.rounds, m.draft],
     draft: m.draft.map(() => null),
     inputs: m.inputs.map(() => ""),

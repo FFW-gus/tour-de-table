@@ -1,6 +1,7 @@
 import { engine } from "./engines";
 import { create, type Match } from "./matches";
 import { flip, invalid, type Game } from "./rules";
+import type { Group } from "./NewMatch";
 import type { Player } from "./players";
 export const key = "tour-de-table-v1";
 export const initial = () => ({
@@ -11,8 +12,11 @@ export const initial = () => ({
   profiles: [] as Player[],
   history: [] as Match[],
   current: create(flip),
+  recent: [] as Group[],
 });
-export type State = ReturnType<typeof initial>;
+export type State = Omit<ReturnType<typeof initial>, "recent"> & {
+  recent?: Group[];
+};
 const str = (v: unknown) => typeof v === "string";
 const color = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
 const unique = (a: { id: string }[]) =>
@@ -28,6 +32,26 @@ const game = (g: Game) =>
   [g.low, g.negative, g.ties].every((x) => typeof x === "boolean") &&
   Array.isArray(g.quick) &&
   !invalid(g);
+function marks(m: Match) {
+  if (m.busts === undefined) return true;
+  const rows = m.end ? m.rounds : [...m.rounds, m.draft];
+  return (
+    m.game.id === "flip" &&
+    Array.isArray(m.busts) &&
+    m.busts.length === rows.length &&
+    m.busts.every(
+      (row, r) =>
+        Array.isArray(row) &&
+        row.length === m.players.length &&
+        row.every(
+          (v, i) =>
+            v === null ||
+            (rows[r][i] !== null &&
+              (v === false || (v === true && rows[r][i] === 0))),
+        ),
+    )
+  );
+}
 function match(m: Match) {
   const n = m.players.length;
   const ok = (x: number | null) =>
@@ -50,6 +74,7 @@ function match(m: Match) {
     Array.isArray(m.inputs) &&
     m.inputs.length === n &&
     m.inputs.every(str) &&
+    marks(m) &&
     (engine(m.game)?.accept(m) ?? m.skull === undefined)
   );
 }
@@ -65,6 +90,17 @@ export function parse(raw: string): State {
     !s.profiles.every(player) ||
     !match(s.current) ||
     s.current.end ||
+    (s.recent !== undefined &&
+      (!Array.isArray(s.recent) ||
+        s.recent.length > 5 ||
+        !s.recent.every(
+          (x) =>
+            game(x.game) &&
+            unique(x.players) &&
+            x.players.length > 0 &&
+            x.players.every(player) &&
+            typeof x.reverse === "boolean",
+        ))) ||
     !unique(s.history) ||
     !s.history.every(
       (m) =>

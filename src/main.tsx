@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { registerSW } from "virtual:pwa-register";
 import "@fontsource/nunito-sans/latin-600.css";
 import "@fontsource/nunito-sans/latin-800.css";
@@ -39,6 +39,11 @@ import { Modal } from "./Modal";
 import { builtins, engine } from "./engines";
 import { interfaces } from "./interfaces";
 import "./update.css";
+import "./features.css";
+import { NewMatch, type Group } from "./NewMatch";
+import { MatchStats } from "./StatsView";
+import { cachedGames, fetchGames, communityEnabled } from "./community";
+import { CommunityPanel, ProposalForm } from "./CommunityPanel";
 import { Board } from "./board";
 import { Avatar } from "./art";
 import { GameForm, PlayerForm } from "./forms";
@@ -127,6 +132,24 @@ function App() {
     [filter, L] = useState(""),
     [past, U] = useState<Match[]>([]),
     [error, E] = useState(false);
+  const [publicGames, setPublicGames] = useState(cachedGames);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
+  const [query, search] = useState("");
+  const [candidate, setCandidate] = useState<Match>();
+  function refreshCatalog() {
+    if (communityEnabled)
+      void fetchGames()
+        .then((games) => {
+          setPublicGames(games);
+          setCatalogUnavailable(false);
+        })
+        .catch(() => setCatalogUnavailable(true));
+  }
+  useEffect(() => {
+    refreshCatalog();
+    window.addEventListener("online", refreshCatalog);
+    return () => window.removeEventListener("online", refreshCatalog);
+  }, []);
   const m = s.current,
     g = m.game,
     ps = m.players,
@@ -162,6 +185,41 @@ function App() {
     U([]);
     change(create(game, players, reverse));
   }
+  const recent = s.recent?.length
+    ? s.recent
+    : s.history
+        .slice(0, 5)
+        .map((x) => ({ game: x.game, players: x.players, reverse: x.reverse }));
+  function launch(group: Group) {
+    if (
+      playing &&
+      !confirm("Remplacer la partie en cours et perdre ses scores ?")
+    )
+      return;
+    const signature = (x: Group) =>
+      JSON.stringify([
+        x.game.id,
+        x.reverse,
+        x.players.map((p) => [p.id, p.name, p.color]),
+      ]);
+    U([]);
+    commit({
+      current: {
+        ...create(group.game, group.players, group.reverse),
+        start: Date.now(),
+      },
+      recent: [
+        group,
+        ...recent.filter((x) => signature(x) !== signature(group)),
+      ].slice(0, 5),
+    });
+    close();
+  }
+  function pickGame() {
+    search("");
+    refreshCatalog();
+    P("pick");
+  }
   function swap(a: number, b: number) {
     const players = ps.slice();
     [players[a], players[b]] = [players[b], players[a]];
@@ -185,14 +243,14 @@ function App() {
     inputs[i] = v;
     commit({ current: { ...m, inputs } });
   }
-  function point(v: string) {
+  function point(v: string, bust = false) {
     if (
       !/^-?\d+$/.test(v) ||
       !Number.isSafeInteger(+v) ||
       (!g.negative && +v < 0)
     )
       return alert("Score invalide");
-    const next = record(m, i, +v, r);
+    const next = record(m, i, +v, r, bust);
     change(next, true);
     if (previous) P("rounds");
   }
@@ -243,67 +301,116 @@ function App() {
       games,
       ...(!playing && g.id === v.id ? { current: create(v) } : {}),
     });
+    search("");
     P("catalog");
   }
-  const games = [...builtins, ...s.games];
+  const isPublic = (x: Game) => x.id.startsWith("community:");
+  const games = [...builtins, ...publicGames, ...s.games];
   const catalog = (
-    <>
-      {games.map((x) => (
-        <div className="row" key={x.id}>
-          <button
-            className="grow start"
-            onClick={() =>
-              setup(
-                x,
-                ps.length >= (x.min || 1) && ps.length <= (x.max || Infinity)
-                  ? ps
-                  : undefined,
-                m.reverse,
-              )
-            }
-          >
-            <span className="badge" style={{ background: x.color }}>
-              {x.icon}
-            </span>
-            {x.name}
-          </button>
-          {x.id !== "flip" && !engine(x) && (
-            <button aria-label="Modifier" onClick={() => editGame(x)}>
-              <Pencil />
-            </button>
-          )}
-          <button
-            hidden={!!engine(x)}
-            aria-label="Dupliquer"
-            onClick={() =>
-              editGame({ ...x, id: "", name: x.name + " (copie)" })
-            }
-          >
-            <Copy />
-          </button>
-          {x.id !== "flip" && !engine(x) && (
+    <div className="community-panel game-catalog">
+      {games.length >= 8 && (
+        <input
+          type="search"
+          aria-label="Rechercher un jeu"
+          placeholder="Rechercher un jeu"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      )}
+      {catalogUnavailable && (
+        <small>
+          Catalogue communautaire indisponible. Les jeux en cache restent
+          accessibles.
+        </small>
+      )}
+      {games
+        .filter(
+          (x) =>
+            games.length < 8 ||
+            x.name
+              .toLocaleLowerCase()
+              .includes(query.trim().toLocaleLowerCase()),
+        )
+        .map((x) => (
+          <div className="row" key={x.id}>
             <button
-              aria-label="Supprimer"
+              className="grow start"
               onClick={() => {
-                if (confirm("Supprimer ce jeu du catalogue ?"))
-                  commit({
-                    games: s.games.filter((a) => a.id !== x.id),
-                    ...(!playing && g.id === x.id
-                      ? { current: create(flip) }
-                      : {}),
-                  });
+                const players =
+                  ps.length >= (x.min || 1) && ps.length <= (x.max || Infinity)
+                    ? ps
+                    : undefined;
+                if (page === "pick") {
+                  setCandidate(
+                    create(
+                      x.id === g.id && !playing ? g : x,
+                      players,
+                      m.reverse,
+                    ),
+                  );
+                  P("wizard");
+                } else setup(x, players, m.reverse);
               }}
             >
-              <Trash2 />
+              <span className="badge" style={{ background: x.color }}>
+                {x.icon}
+              </span>
+              <span>
+                {x.name}
+                {isPublic(x) && <small>Communautaire</small>}
+              </span>
             </button>
-          )}
-        </div>
-      ))}
+            {x.id !== "flip" && !engine(x) && !isPublic(x) && (
+              <button aria-label="Modifier" onClick={() => editGame(x)}>
+                <Pencil />
+              </button>
+            )}
+            {s.games.some((game) => game.id === x.id) && (
+              <button
+                aria-label={"Proposer " + x.name}
+                onClick={() => {
+                  G(x);
+                  P("propose");
+                }}
+              >
+                <Upload />
+              </button>
+            )}
+            <button
+              hidden={!!engine(x)}
+              aria-label="Dupliquer"
+              onClick={() =>
+                editGame({ ...x, id: "", name: x.name + " (copie)" })
+              }
+            >
+              <Copy />
+            </button>
+            {x.id !== "flip" && !engine(x) && !isPublic(x) && (
+              <button
+                aria-label="Supprimer"
+                onClick={() => {
+                  if (confirm("Supprimer ce jeu du catalogue ?"))
+                    commit({
+                      games: s.games.filter((a) => a.id !== x.id),
+                      ...(!playing && g.id === x.id
+                        ? { current: create(flip) }
+                        : {}),
+                    });
+                }}
+              >
+                <Trash2 />
+              </button>
+            )}
+          </div>
+        ))}
       <button onClick={() => editGame(basic)}>
         <Plus />
         Créer un jeu
       </button>
-    </>
+      {communityEnabled && (
+        <button onClick={() => P("proposals")}>Mes propositions</button>
+      )}
+    </div>
   );
   const home = () => P("home");
   const modal = (title: string, content: ReactNode) => (
@@ -369,7 +476,11 @@ function App() {
         <div className="toolbar">
           <button
             className="title"
-            onClick={() => P(playing ? "menu" : "catalog")}
+            onClick={() => {
+              search("");
+              if (!playing) refreshCatalog();
+              P(playing ? "menu" : "catalog");
+            }}
           >
             <span className="badge" style={{ background: g.color }}>
               {g.icon}
@@ -436,10 +547,7 @@ function App() {
                       {m.reverse ? "Antihoraire" : "Horaire"}
                     </button>
                   </div>
-                  <button
-                    className="primary"
-                    onClick={() => change({ ...m, start: Date.now() })}
-                  >
+                  <button className="primary" onClick={pickGame}>
                     Nouvelle partie
                     <ArrowRight />
                   </button>
@@ -478,23 +586,21 @@ function App() {
             </footer>
           </>
         )}
+        {playing && (
+          <div className="links">
+            <button onClick={() => P("live-stats")}>Statistiques</button>
+          </div>
+        )}
         {!playing && (
           <div className="links">
+            <button onClick={() => launch(m)}>Lancer sur la table</button>
             <button onClick={() => editGame(basic)}>
               <Plus />
               Créer un jeu
             </button>
-            {s.history.length > 0 && (
-              <button
-                onClick={() =>
-                  setup(
-                    s.history[0].game,
-                    s.history[0].players,
-                    s.history[0].reverse,
-                  )
-                }
-              >
-                Rejouer
+            {recent.length > 0 && (
+              <button onClick={() => launch(recent[0])}>
+                Rejouer avec les mêmes joueurs
               </button>
             )}
           </div>
@@ -509,12 +615,80 @@ function App() {
                 Reprendre la partie
               </button>
             )}
-            <button onClick={() => P("catalog")}>Nouvelle partie</button>
+            <button onClick={pickGame}>Nouvelle partie</button>
             {catalog}
             <button onClick={() => P("profiles")}>Mes joueurs</button>
           </>,
         )}
-      {page === "catalog" && modal("Choisir un jeu", catalog)}
+      {(page === "catalog" || page === "pick") &&
+        modal(
+          "Choisir un jeu",
+          <>
+            {catalog}
+            {page === "pick" && recent.length > 0 && (
+              <details>
+                <summary>Groupes récents</summary>
+                {recent.map((group, j) => (
+                  <button key={j} onClick={() => launch(group)}>
+                    {group.game.name} ·{" "}
+                    {group.players.map((p) => p.name).join(", ")}
+                  </button>
+                ))}
+              </details>
+            )}
+          </>,
+        )}
+      {page === "wizard" &&
+        candidate &&
+        modal(
+          "Nouvelle partie",
+          <NewMatch
+            game={candidate.game}
+            group={candidate.players}
+            profiles={s.profiles}
+            selectGame={pickGame}
+            manual={(players) =>
+              setup(candidate.game, players, candidate.reverse)
+            }
+            start={(players) =>
+              launch({
+                game: candidate.game,
+                players,
+                reverse: candidate.reverse,
+              })
+            }
+          />,
+        )}
+      {page === "propose" &&
+        modal(
+          "Proposer un jeu",
+          <ProposalForm
+            game={game}
+            done={() => {
+              P("proposals");
+              refreshCatalog();
+            }}
+          />,
+        )}
+      {page === "proposals" &&
+        modal(
+          "Mes propositions",
+          <CommunityPanel moderating={false} refresh={refreshCatalog} />,
+        )}
+      {page === "admin" &&
+        modal(
+          "Modération",
+          <CommunityPanel moderating refresh={refreshCatalog} />,
+        )}
+      {page === "live-stats" && modal("Statistiques", <MatchStats m={m} />)}
+      {page === "saved-stats" &&
+        modal(
+          "Statistiques",
+          <>
+            <MatchStats m={saved} />
+            <button onClick={() => P("detail")}>Retour au résultat</button>
+          </>,
+        )}
       {page === "menu" &&
         modal(
           g.name,
@@ -708,7 +882,7 @@ function App() {
               <button type="button" onClick={close}>
                 Annuler
               </button>
-              <button type="button" onClick={() => point("0")}>
+              <button type="button" onClick={() => point("0", g.id === "flip")}>
                 {g.id === "flip" ? "Bust · 0" : "0 point"}
               </button>
               <button className="primary grow">
@@ -754,18 +928,10 @@ function App() {
           page === "winner" ? "Partie terminée" : "Résultat",
           <>
             <Ranking m={saved} />
-            <button
-              className="primary"
-              onClick={() => {
-                if (playing && !confirm("Remplacer la partie en cours ?"))
-                  return;
-                U([]);
-                change({
-                  ...create(saved.game, saved.players, saved.reverse),
-                  start: Date.now(),
-                });
-              }}
-            >
+            <button onClick={() => P("saved-stats")}>
+              Voir les statistiques
+            </button>
+            <button className="primary" onClick={() => launch(saved)}>
               Rejouer
               <RotateCw />
             </button>
@@ -882,7 +1048,18 @@ function App() {
                 }}
               />
             </label>
-            <small>Données enregistrées uniquement sur cet appareil.</small>
+            <small>
+              Joueurs, parties et statistiques restent sur cet appareil.
+            </small>
+            {communityEnabled && (
+              <details>
+                <summary>Catalogue communautaire</summary>
+                <button onClick={() => P("proposals")}>Mes propositions</button>
+                <button onClick={() => P("admin")}>
+                  Administration du catalogue
+                </button>
+              </details>
+            )}
             <details>
               <summary>Installer l’application</summary>Sur iPhone, ouvrez le
               site dans Safari, puis Partager et Sur l’écran d’accueil. Sur
