@@ -1,6 +1,7 @@
 import { Avatar, Fan } from "./art";
-import { Check, Crown, Pencil, Target, GripVertical } from "lucide-react";
+import { Check, Crown, Pencil, Target } from "lucide-react";
 import type { Match } from "./matches";
+import { engine } from "./engines";
 import { scores } from "./scores";
 export function Board({
   m,
@@ -17,7 +18,7 @@ export function Board({
   goal: () => void;
   swap: (a: number, b: number) => void;
 }) {
-  const { totals, leaders } = scores(m),
+  const { totals, leaders, order, ranks } = scores(m),
     n = m.players.length,
     playing = !!m.start,
     g = m.game;
@@ -26,14 +27,14 @@ export function Board({
     <div className="center">
       <Fan />
       <h1>Manche {m.rounds.length + 1}</h1>
-      <button className="goal" disabled={playing} onClick={goal}>
+      <button className="goal" disabled={playing || !!engine(g)} onClick={goal}>
         <Target />
         {g.target
           ? "Objectif " + g.target + " pts"
           : g.limit
             ? g.limit + " manches"
             : "Fin manuelle"}
-        {!playing && <Pencil />}
+        {!playing && !engine(g) && <Pencil />}
       </button>
       {playing && (
         <>
@@ -53,7 +54,8 @@ export function Board({
       }
     >
       <div className="felt">{center}</div>
-      {m.players.map((p, i) => {
+      {(list && playing ? order : m.players.map((_, i) => i)).map((i) => {
+        const p = m.players[i];
         const j = m.reverse ? (n - i) % n : i;
         const a = ((j + (n % 2 === 0 ? 0.5 : 0)) * 2 * Math.PI) / n;
         const x = Math.sin(a),
@@ -86,6 +88,7 @@ export function Board({
             }
             onClick={() => select(i)}
           >
+            {list && playing && <span className="rank">{ranks[i]}</span>}
             <Avatar p={p} />
             <span className="info">
               <strong>{p.name}</strong>
@@ -115,7 +118,6 @@ export function Board({
             ) : (
               <span className="pending">{m.inputs[i] || "—"}</span>
             )}
-            {list && !playing && <GripVertical />}
           </button>
         );
       })}

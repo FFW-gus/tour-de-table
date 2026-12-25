@@ -1,6 +1,20 @@
 # Tour de Table
 
-Compteur familial en français pour Flip Seven et vos propres jeux. React, TypeScript, Vite et PWA. Aucun serveur de données, compte ou suivi publicitaire.
+Compteur familial en français pour Flip Seven, Skull King et vos propres jeux. React, TypeScript, Vite et PWA. Aucun serveur de données, compte ou suivi publicitaire.
+
+## Classement et Skull King
+
+En partie, **Liste** présente les rangs, y compris les ex æquo (1, 1, 3). Les places de la table départagent uniquement l’ordre d’affichage. Les jeux au score le plus faible inversent le tri.
+
+Choisir **Skull King** dans le catalogue et disposer les joueurs. Les dix manches suivent la progression demandée de une à dix cartes, même à huit joueurs. Vérifier que le paquet est suffisant pour cette progression. Le compteur ne simule ni les cartes ni les plis.
+
+1. Renseigner toutes les annonces, zéro compris. **Valider les paris** ouvre les résultats. **Paris** permet de les rectifier en conservant les résultats saisis.
+2. Saisir les plis gagnés et les bonus acquis. Un pari positif exact rapporte 20 points par pli. Une erreur coûte 10 points par pli d’écart. À zéro, le gain ou la perte vaut 10 fois le nombre de cartes. Le bonus ne s’applique qu’au pari exact. Vérifier soi-même que les deux alliés ont réussi avant de saisir le Butin. Les plis annulés sont acceptés. Voir les [règles et la FAQ de l’éditeur](https://www.grandpabecksgames.com/pages/skull-king).
+3. **Feuille** conserve les colonnes fixes par joueur. Toucher une case validée pour voir les bonus et corriger une manche de la partie en cours. **Classement** trie les totaux en direct. Après la dixième manche, les meilleures égalités sont partagées. L’historique terminé reste consultable en lecture seule.
+
+Les sauvegardes v1 gardent leur clé et leurs champs. Seules les parties Skull King reçoivent un journal supplémentaire. Les préférences et anciennes parties ne nécessitent aucune conversion. Pour actualiser une installation existante, la rouvrir en ligne et accepter la mise à jour. Ne pas supprimer les données du site.
+
+Pour ajouter un jeu spécialisé, enregistrer son moteur dans `src/engines.ts` et ses composants de partie et d’historique dans `src/interfaces.ts`. Le moteur initialise et valide ses détails puis définit la transition et la condition de fin. Les points communs restent dans `draft` et `rounds`. Les jeux personnalisés conservent le moteur générique.
 
 ## Essayer sur PC
 
@@ -48,7 +62,11 @@ Vitest couvre le calcul et le format des données. Playwright sert le build sous
 
 Les modules métier sont `rules.ts`, `matches.ts`, `scores.ts`, `players.ts`, `stats.ts` et `storage.ts`. Le stockage local est versionné en v1. Le rendu se trouve dans `board.tsx`, `art.tsx`, `forms.tsx` et `main.tsx`.
 
-## Publier gratuitement sur GitHub Pages
+## Mettre à jour GitHub Pages
+
+Dans le dépôt existant, un envoi sur la branche main déclenche le workflow de tests et de publication. Vérifier le résultat dans [Actions](https://github.com/FFW-gus/tour-de-table/actions) et rouvrir le [site](https://ffw-gus.github.io/tour-de-table/) en ligne.
+
+## Publier une copie sur un nouveau dépôt GitHub Pages
 
 Ces opérations publient le code du projet dans un nouveau dépôt public. Ne jamais déposer un export personnel JSON dans ce dépôt. Extraire l’archive des sources dans un dossier vide et ouvrir PowerShell à la racine contenant package.json et .github.
 

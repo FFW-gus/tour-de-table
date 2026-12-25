@@ -63,7 +63,9 @@ test("Profil, ordre tactile et jeu personnalisé", async ({ page: p }) => {
   await p.locator(".seat").nth(1).click();
   await p.locator(".score").fill("-5");
   await p.getByText("Valider", { exact: true }).click();
-  await expect(p.locator(".seat").nth(1)).toContainText("-5 pts");
+  await expect(p.locator(".seat").filter({ hasText: "Léa" })).toContainText(
+    "-5 pts",
+  );
 });
 test("Hors connexion après installation du service worker", async ({
   page,

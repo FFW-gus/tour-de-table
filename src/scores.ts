@@ -1,4 +1,5 @@
 import type { Match } from "./matches";
+import { engine } from "./engines";
 import { triggered } from "./rules";
 export function scores(m: Match) {
   const totals = m.players.map((_, i) =>
@@ -9,20 +10,25 @@ export function scores(m: Match) {
     .sort((a, b) => (totals[b] - totals[a]) * (m.game.low ? -1 : 1));
   const leaders = order.filter((i) => totals[i] === totals[order[0]]);
   const complete = !m.draft.includes(null);
-  return { totals, leaders, order, complete };
+  const ranks = totals.map((v) => 1 + order.findIndex((i) => totals[i] === v));
+  return { totals, leaders, order, complete, ranks };
 }
 export function validate(m: Match, manual = false, now = Date.now()): Match {
   const { complete, leaders, totals } = scores(m);
   if (!complete) throw Error("Manche incomplète");
-  const stop =
-    manual || m.manual || triggered(m.game, totals, m.rounds.length + 1);
+  const mode = engine(m.game);
+  const extra = mode?.advance(m);
+  const stop = mode
+    ? mode.ends(m, totals)
+    : manual || m.manual || triggered(m.game, totals, m.rounds.length + 1);
   const won = stop && (m.game.ties || leaders.length === 1);
   return {
     ...m,
+    ...extra,
     rounds: [...m.rounds, m.draft],
     draft: m.draft.map(() => null),
     inputs: m.inputs.map(() => ""),
     end: won ? now : 0,
-    manual: manual || m.manual,
+    manual: !mode && (manual || m.manual),
   };
 }

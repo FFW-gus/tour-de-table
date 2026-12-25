@@ -1,3 +1,4 @@
+import { engine } from "./engines";
 import { create, type Match } from "./matches";
 import { flip, invalid, type Game } from "./rules";
 import type { Player } from "./players";
@@ -48,7 +49,8 @@ function match(m: Match) {
     m.draft.every((x) => x === null || ok(x)) &&
     Array.isArray(m.inputs) &&
     m.inputs.length === n &&
-    m.inputs.every(str)
+    m.inputs.every(str) &&
+    (engine(m.game)?.accept(m) ?? m.skull === undefined)
   );
 }
 export function parse(raw: string): State {
@@ -58,7 +60,7 @@ export function parse(raw: string): State {
     !["auto", "clair", "sombre"].includes(s.theme) ||
     typeof s.list !== "boolean" ||
     !unique(s.games) ||
-    !s.games.every((g) => game(g) && g.id !== "flip") ||
+    !s.games.every((g) => game(g) && g.id !== "flip" && !engine(g)) ||
     !unique(s.profiles) ||
     !s.profiles.every(player) ||
     !match(s.current) ||

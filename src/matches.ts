@@ -1,3 +1,5 @@
+import { engine } from "./engines";
+import { type Log } from "./skull";
 import type { Game } from "./rules";
 import { guest, uid, type Player } from "./players";
 export type Round = (number | null)[];
@@ -11,12 +13,14 @@ export type Match = {
   rounds: Round[];
   draft: Round;
   inputs: string[];
+  skull?: Log;
   manual: boolean;
 };
 export function create(game: Game, players?: Player[], reverse = false): Match {
   const n =
     players?.length ?? Math.max(game.min || 1, Math.min(game.max || 4, 4));
   return {
+    ...engine(game)?.init(n),
     id: uid(),
     game: { ...game },
     players: players ?? Array.from({ length: n }, (_, i) => guest(i)),

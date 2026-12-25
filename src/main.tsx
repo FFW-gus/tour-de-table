@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { registerSW } from "virtual:pwa-register";
 import "@fontsource/nunito-sans/latin-600.css";
 import "@fontsource/nunito-sans/latin-800.css";
@@ -16,7 +16,6 @@ import {
   Settings,
   Users,
   ChevronDown,
-  X,
   Undo2,
   Trash2,
   Copy,
@@ -36,6 +35,10 @@ import { scores, validate } from "./scores";
 import { basic, flip, type Game } from "./rules";
 import { guest, uid, type Player } from "./players";
 import { stats } from "./stats";
+import { Modal } from "./Modal";
+import { builtins, engine } from "./engines";
+import { interfaces } from "./interfaces";
+import "./update.css";
 import { Board } from "./board";
 import { Avatar } from "./art";
 import { GameForm, PlayerForm } from "./forms";
@@ -44,6 +47,13 @@ const update: (reload?: boolean) => Promise<void> =
   location.protocol === "file:"
     ? async () => {}
     : registerSW({
+        onRegisteredSW(_, reg) {
+          if (!reg) return;
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && navigator.onLine)
+              reg.update().catch(() => {});
+          });
+        },
         onNeedRefresh() {
           if (
             confirm("Mise à jour disponible. Recharger la partie sauvegardée ?")
@@ -51,46 +61,6 @@ const update: (reload?: boolean) => Promise<void> =
             update(true);
         },
       });
-function Modal({
-  title,
-  children,
-  close,
-}: {
-  title: string;
-  children: ReactNode;
-  close: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    el.showModal();
-    const input = el.querySelector<HTMLInputElement>(
-      "input[autofocus],input[data-focus]",
-    );
-    input?.focus();
-    input?.select();
-    return () => el.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
-      <section>
-        <div className="row">
-          <h2>{title}</h2>
-          <button aria-label="Fermer" onClick={close}>
-            <X />
-          </button>
-        </div>
-        {children}
-      </section>
-    </dialog>
-  );
-}
 const duration = (m: Match) =>
   Math.max(1, Math.round((m.end - m.start) / 60000)) + " min";
 const date = (m: Match) =>
@@ -275,7 +245,7 @@ function App() {
     });
     P("catalog");
   }
-  const games = [flip, ...s.games];
+  const games = [...builtins, ...s.games];
   const catalog = (
     <>
       {games.map((x) => (
@@ -297,12 +267,13 @@ function App() {
             </span>
             {x.name}
           </button>
-          {x.id !== "flip" && (
+          {x.id !== "flip" && !engine(x) && (
             <button aria-label="Modifier" onClick={() => editGame(x)}>
               <Pencil />
             </button>
           )}
           <button
+            hidden={!!engine(x)}
             aria-label="Dupliquer"
             onClick={() =>
               editGame({ ...x, id: "", name: x.name + " (copie)" })
@@ -310,7 +281,7 @@ function App() {
           >
             <Copy />
           </button>
-          {x.id !== "flip" && (
+          {x.id !== "flip" && !engine(x) && (
             <button
               aria-label="Supprimer"
               onClick={() => {
@@ -336,12 +307,14 @@ function App() {
   );
   const home = () => P("home");
   const modal = (title: string, content: ReactNode) => (
-    <Modal key={page} title={title} close={close}>
+    <Modal compact={page === "score"} key={page} title={title} close={close}>
       {content}
     </Modal>
   );
   const history = s.history.filter((x) => !filter || x.game.id === filter);
   const saved = s.history[i];
+  const Play = interfaces.get(g.id)?.Play,
+    HistoryView = saved && interfaces.get(saved.game.id)?.History;
   return (
     <div className="app" data-theme={s.theme}>
       <header>
@@ -404,96 +377,107 @@ function App() {
             {g.name}
             {playing ? <Ellipsis /> : <ChevronDown />}
           </button>
-          <div className="tabs">
-            {[false, true].map((list) => (
-              <button
-                key={+list}
-                aria-pressed={s.list === list}
-                onClick={() => commit({ list })}
-              >
-                {list ? <List /> : <span className="oval" />}
-                {list ? "Liste" : "Table"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Board
-          active={page === "score" || page === "seat" ? i : -1}
-          m={m}
-          list={s.list}
-          select={select}
-          goal={() => P("goal")}
-          swap={swap}
-        />
-        <footer>
-          {!playing ? (
-            <>
-              <div className="controls">
-                <div className="counter">
-                  <button
-                    aria-label="Retirer une place"
-                    disabled={!canRemove}
-                    onClick={() => remove(n - 1)}
-                  >
-                    <Minus />
-                  </button>
-                  {n} joueur{n > 1 ? "s" : ""}
-                  <button
-                    aria-label="Ajouter une place"
-                    disabled={!!g.max && n >= g.max}
-                    onClick={() => {
-                      let k = n;
-                      while (ps.some((x) => x.name === guest(k).name)) k++;
-                      change(resize(m, [...ps, guest(k)]));
-                    }}
-                  >
-                    <Plus />
-                  </button>
-                </div>
-                <button onClick={() => change({ ...m, reverse: !m.reverse })}>
-                  {m.reverse ? <RotateCcw /> : <RotateCw />}
-                  {m.reverse ? "Antihoraire" : "Horaire"}
+          {!(playing && Play) && (
+            <div className="tabs">
+              {[false, true].map((list) => (
+                <button
+                  key={+list}
+                  aria-pressed={s.list === list}
+                  onClick={() => commit({ list })}
+                >
+                  {list ? <List /> : <span className="oval" />}
+                  {list ? "Liste" : "Table"}
                 </button>
-              </div>
-              <button
-                className="primary"
-                onClick={() => change({ ...m, start: Date.now() })}
-              >
-                Nouvelle partie
-                <ArrowRight />
-              </button>
-            </>
-          ) : (
-            <>
-              <button onClick={() => P("rounds")}>
-                <BookOpen />
-                Manches
-              </button>
-              {complete ? (
+              ))}
+            </div>
+          )}
+        </div>
+        {playing && Play ? (
+          <Play key={m.id} m={m} change={change} finish={() => finish()} />
+        ) : (
+          <>
+            <Board
+              active={page === "score" || page === "seat" ? i : -1}
+              m={m}
+              list={s.list}
+              select={select}
+              goal={() => P("goal")}
+              swap={swap}
+            />
+            <footer>
+              {!playing ? (
                 <>
-                  {g.id !== "flip" && (
+                  <div className="controls">
+                    <div className="counter">
+                      <button
+                        aria-label="Retirer une place"
+                        disabled={!canRemove}
+                        onClick={() => remove(n - 1)}
+                      >
+                        <Minus />
+                      </button>
+                      {n} joueur{n > 1 ? "s" : ""}
+                      <button
+                        aria-label="Ajouter une place"
+                        disabled={!!g.max && n >= g.max}
+                        onClick={() => {
+                          let k = n;
+                          while (ps.some((x) => x.name === guest(k).name)) k++;
+                          change(resize(m, [...ps, guest(k)]));
+                        }}
+                      >
+                        <Plus />
+                      </button>
+                    </div>
                     <button
-                      onClick={() =>
-                        confirm("Terminer après cette manche ?") && finish(true)
-                      }
+                      onClick={() => change({ ...m, reverse: !m.reverse })}
                     >
-                      Terminer
+                      {m.reverse ? <RotateCcw /> : <RotateCw />}
+                      {m.reverse ? "Antihoraire" : "Horaire"}
                     </button>
-                  )}
-                  <button className="primary" onClick={() => finish()}>
-                    Valider la manche
-                    <Check />
+                  </div>
+                  <button
+                    className="primary"
+                    onClick={() => change({ ...m, start: Date.now() })}
+                  >
+                    Nouvelle partie
+                    <ArrowRight />
                   </button>
                 </>
               ) : (
-                <button onClick={() => P("menu")}>
-                  <Ellipsis />
-                  Options
-                </button>
+                <>
+                  <button onClick={() => P("rounds")}>
+                    <BookOpen />
+                    Manches
+                  </button>
+                  {complete ? (
+                    <>
+                      {g.id !== "flip" && !Play && (
+                        <button
+                          onClick={() =>
+                            confirm("Terminer après cette manche ?") &&
+                            finish(true)
+                          }
+                        >
+                          Terminer
+                        </button>
+                      )}
+                      <button className="primary" onClick={() => finish()}>
+                        Valider la manche
+                        <Check />
+                      </button>
+                    </>
+                  ) : (
+                    <button onClick={() => P("menu")}>
+                      <Ellipsis />
+                      Options
+                    </button>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </footer>
+            </footer>
+          </>
+        )}
         {!playing && (
           <div className="links">
             <button onClick={() => editGame(basic)}>
@@ -539,11 +523,13 @@ function App() {
               <House />
               Accueil
             </button>
-            <button onClick={() => P("rounds")}>Détail des manches</button>
+            {!Play && (
+              <button onClick={() => P("rounds")}>Détail des manches</button>
+            )}
             <button onClick={() => change({ ...m, reverse: !m.reverse })}>
               Inverser le sens
             </button>
-            {g.id !== "flip" && (
+            {g.id !== "flip" && !Play && (
               <button
                 disabled={!complete}
                 onClick={() =>
@@ -675,7 +661,7 @@ function App() {
               point(entry);
             }}
           >
-            <div className="row">
+            <div className="row summary">
               <Avatar p={p} />
               <strong>{totals[i]} pts au total</strong>
             </div>
@@ -719,6 +705,9 @@ function App() {
               ))}
             </div>
             <div className="row">
+              <button type="button" onClick={close}>
+                Annuler
+              </button>
               <button type="button" onClick={() => point("0")}>
                 {g.id === "flip" ? "Bust · 0" : "0 point"}
               </button>
@@ -780,7 +769,7 @@ function App() {
               Rejouer
               <RotateCw />
             </button>
-            <Rounds m={saved} />
+            {HistoryView ? <HistoryView m={saved} /> : <Rounds m={saved} />}
           </>,
         )}
       {page === "history" &&
