@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { manualTable, resumeMatch, startFromHome } from "./navigation";
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
@@ -13,7 +14,7 @@ test("Saisie libre, correction, reprise, égalité puis victoire", async ({
     await p.locator(".score").fill(String(v));
     await p.locator(".score").press("Enter");
   };
-  await p.getByText("Lancer sur la table").click();
+  await startFromHome(p);
   await score(3, 180);
   await score(3, 200);
   await expect(seat(3)).toContainText("200");
@@ -22,6 +23,7 @@ test("Saisie libre, correction, reprise, égalité puis victoire", async ({
   await seat(0).click();
   await p.locator(".score").fill("200");
   await p.reload();
+  await resumeMatch(p);
   await seat(0).click();
   await expect(p.locator(".score")).toHaveValue("200");
   await p.locator(".score").press("Enter");
@@ -45,6 +47,7 @@ test("Saisie libre, correction, reprise, égalité puis victoire", async ({
   await expect(seat(3)).toContainText("0 pts");
 });
 test("Profil, ordre tactile et jeu personnalisé", async ({ page: p }) => {
+  await manualTable(p);
   await p.locator(".seat").first().click();
   await p.getByLabel("Prénom").fill("Léa");
   await p.getByRole("checkbox").check();
@@ -57,6 +60,9 @@ test("Profil, ordre tactile et jeu personnalisé", async ({ page: p }) => {
   await p.getByText("Enregistrer le jeu").click();
   await p.getByText(/Petits dés/).click();
   await p.reload();
+  await p.getByRole("button", { name: /Tous les jeux/ }).click();
+  await p.getByRole("dialog").getByText("Petits dés", { exact: true }).click();
+  await p.getByRole("button", { name: "Configurer sur la table" }).click();
   await expect(p.locator(".title")).toContainText("Petits dés");
   await p.getByText("Liste", { exact: true }).click();
   await p.getByText("Lancer sur la table").click();
@@ -75,9 +81,10 @@ test("Hors connexion après installation du service worker", async ({
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await page.getByText("Lancer sur la table").click();
+  await startFromHome(page);
   await context.setOffline(true);
   await page.reload();
+  await resumeMatch(page);
   await expect(page.locator(".seat")).toHaveCount(4);
   await page.locator(".seat").first().click();
   await page.getByText(/Bust/).click();
@@ -85,7 +92,7 @@ test("Hors connexion après installation du service worker", async ({
 });
 
 test("Transfert JSON et reprise de la partie", async ({ page: p }, info) => {
-  await p.getByText("Lancer sur la table").click();
+  await startFromHome(p);
   await p.locator(".seat").nth(2).click();
   await p.locator(".score").fill("87");
   await p.locator(".score").press("Enter");
@@ -98,5 +105,6 @@ test("Transfert JSON et reprise de la partie", async ({ page: p }, info) => {
   await p.reload();
   await p.getByLabel("Paramètres").click();
   await p.locator("input[type=file]").setInputFiles(path);
+  await resumeMatch(p);
   await expect(p.locator(".seat").nth(2)).toContainText("87 pts");
 });

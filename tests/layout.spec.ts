@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
+import { manualTable } from "./navigation";
 test("Table sur ordinateur et téléphone", async ({ page: p }) => {
   await p.goto("./");
+  await manualTable(p);
   await p.evaluate(() => document.fonts.ready);
   for (const [width, height, n] of [
     [1366, 820, 4],
@@ -43,6 +45,7 @@ test("Table sur ordinateur et téléphone", async ({ page: p }) => {
 test("Jeu à six en portrait", async ({ page: p }) => {
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto("./");
+  await manualTable(p);
   for (let i = 0; i < 2; i++) await p.getByLabel("Ajouter une place").click();
   for (const [i, name] of [
     "Gustave",

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { resumeMatch, startFromHome } from "./navigation";
 test.use({ viewport: { width: 375, height: 720 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
   page.on("dialog", (d) => d.accept());
@@ -28,6 +29,7 @@ test("Configure un groupe, réutilise un profil, conserve les places et rejoue",
   await page.getByText("Lancer la partie", { exact: true }).click();
   await expect(page.locator(".seat strong")).toHaveText(["Nina", "Zoe"]);
   await page.reload();
+  await resumeMatch(page);
   await expect(page.locator(".seat strong")).toHaveText(["Nina", "Zoe"]);
   await page.locator(".title").click();
   await page.getByText("Abandonner la partie").click();
@@ -40,7 +42,7 @@ test("Bust, zéro et correction recalculent les statistiques locales", async ({
 }) => {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.reload();
-  await page.getByText("Lancer sur la table").click();
+  await startFromHome(page);
   await context.setOffline(true);
   await page.locator(".seat").first().click();
   await page.getByText(/Bust/).click();

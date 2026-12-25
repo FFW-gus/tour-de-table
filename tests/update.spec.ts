@@ -1,15 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { manualTable, resumeMatch, startFromHome } from "./navigation";
 test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
   page.on("dialog", (d) => d.accept());
 });
 async function start(p: Page, skull = false) {
-  if (skull) {
-    await p.locator(".title").click();
-    await p.getByText("Skull King", { exact: false }).click();
-  }
-  await p.getByText("Lancer sur la table").click();
+  await startFromHome(p, skull ? "Skull King" : "Flip Seven");
 }
 test("Classement indépendant des places après saisie, correction et annulation", async ({
   page: p,
@@ -109,6 +106,7 @@ test("Skull King · paris libres, reprise, plis impossibles, bonus, correction, 
   await expect(p.locator(".bids input").last()).toHaveValue("");
   await fill("Pari", 4, 0);
   await p.reload();
+  await resumeMatch(p);
   await expect(p.locator(".bids input").last()).toHaveValue("0");
   await expect(button("Valider les paris")).toBeDisabled();
   for (let j = 1; j <= 3; j++) await fill("Pari", j, 0);
@@ -122,6 +120,7 @@ test("Skull King · paris libres, reprise, plis impossibles, bonus, correction, 
   await button("Valider les paris").click();
   await fill("Bonus", 1, 20);
   await p.reload();
+  await resumeMatch(p);
   await expect(p.locator(".results .gain")).toHaveText("+40");
   for (let j = 1; j <= 4; j++) await fill("Plis", j, 0);
   await p.screenshot({ path: "test-results/skull.png" });
@@ -155,8 +154,7 @@ test("Huit joueurs sur petit écran, défilement limité à la feuille", async (
   page: p,
 }) => {
   await p.setViewportSize({ width: 320, height: 640 });
-  await p.locator(".title").click();
-  await p.getByText("Skull King", { exact: false }).click();
+  await manualTable(p, "Skull King");
   for (let i = 0; i < 4; i++) await p.getByLabel("Ajouter une place").click();
   await p.getByText("Lancer sur la table").click();
   await expect(p.locator(".bids input")).toHaveCount(8);

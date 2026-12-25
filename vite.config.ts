@@ -7,7 +7,7 @@ export default defineConfig({
       registerType: "prompt",
       includeAssets: ["icon180.png"],
       workbox: {
-        globPatterns: ["**/*.{html,js,css,woff2,png,svg}"],
+        globPatterns: ["**/*.{html,js,css,woff2,png,svg,webp}"],
         navigateFallback: "index.html",
       },
       manifest: {

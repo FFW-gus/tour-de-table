@@ -28,7 +28,7 @@ Ouvrir **Tour-de-Table.html** dans Chrome ou Edge pour utiliser la version auton
 
 ## Jouer
 
-- L’accueil présente directement la table. Le bouton **Flip Seven** ouvre le catalogue. Le logo ouvre le menu d’accueil, y compris pendant une partie. Une partie en cours se rouvre automatiquement au lancement.
+- L’accueil donne accès aux jeux et au catalogue. Choisir un jeu ouvre sa configuration guidée. Le logo ramène à l’accueil pendant une partie. Le bouton **Reprendre la partie** restaure la table avec les scores saisis.
 - Toucher une place pour modifier le prénom ou choisir un profil. Cocher la case pour le conserver dans **Joueurs**. Les invités restent dans les parties auxquelles ils ont participé. Utiliser **Avancer** et **Reculer** pour échanger deux voisins ou glisser une place sur une autre à la souris. Les boutons + et − modifient le nombre de places.
 - Le sens de la table change l’ordre physique. Il reste possible de saisir les points dans n’importe quel ordre. Le centre permet de régler l’objectif avant de commencer. Utiliser **Liste** quand les prénoms sont longs ou les participants nombreux.
 - Choisir **Nouvelle partie**, toucher une place, entrer les points et valider. Un tiret indique un score manquant. **Bust** enregistre zéro immédiatement. Une coche indique un score renseigné. La couronne distingue la tête du classement. Toucher à nouveau la même place pour remplacer les points.

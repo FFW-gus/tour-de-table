@@ -12,6 +12,7 @@ test("contrôle les 250 points et permet de corriger une manche entière de Papa
     .getByRole("dialog")
     .getByRole("button", { name: "🎲 Papayou", exact: true })
     .click();
+  await page.getByRole("button", { name: "Configurer sur la table" }).click();
   await page.getByText("Lancer sur la table").click();
   const score = async (i: number, value: number) => {
     await page.locator(".seat").nth(i).click();

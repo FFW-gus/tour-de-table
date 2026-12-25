@@ -1,0 +1,429 @@
+.home-header {
+  background: var(--bg);
+}
+.home-header nav {
+  width: min(1056px, calc(100vw - 48px));
+  height: 74px;
+}
+.home-main {
+  width: min(1056px, calc(100% - 48px));
+  padding-top: clamp(22px, 4vw, 46px);
+  padding-bottom: 20px;
+}
+.home-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 30px;
+  min-height: 382px;
+  display: grid;
+  align-items: center;
+  background: #103f32;
+  color: #fff6df;
+  box-shadow: 0 12px 30px #102e2226;
+}
+.home-hero::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 9px;
+  pointer-events: none;
+  border: 1px solid #e8c68b45;
+  border-radius: 23px;
+}
+.home-hero-picture {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 38%;
+  background: #123e32 url("./home-table.webp") center / cover no-repeat;
+}
+.home-hero-picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #103f32 0, #103f327a 22%, transparent 52%);
+}
+.home-hero-content {
+  display: grid;
+  gap: 15px;
+  width: min(62%, 590px);
+  padding: clamp(28px, 5.2vw, 62px);
+  justify-items: start;
+  min-width: 0;
+}
+.home-hero-suit {
+  width: 23px;
+  height: 23px;
+  fill: #f3cb80;
+  stroke: #f3cb80;
+}
+.home-hero h1 {
+  font-size: clamp(44px, 7vw, 80px);
+  line-height: 0.96;
+  letter-spacing: -0.075em;
+  overflow-wrap: anywhere;
+}
+.home-hero-active h1 {
+  font-size: clamp(35px, 5.6vw, 65px);
+  letter-spacing: -0.058em;
+}
+.home-hero p {
+  margin: 0;
+  max-width: 31ch;
+  font-size: clamp(16px, 2vw, 18px);
+  color: #f7e9ca;
+}
+.home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 6px;
+}
+.home-start,
+.home-hero-secondary {
+  min-height: 52px;
+  padding: 11px 18px;
+  border-radius: 13px;
+}
+.home-start {
+  background: #fff2ce;
+  border-color: #fff5d9;
+  color: #163d30;
+  box-shadow: 0 3px 0 #b18b52;
+}
+.home-hero-secondary {
+  color: #fff6df;
+  background: #103f32a3;
+  border-color: #fff2ce68;
+}
+.home-live {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffda95;
+  font-weight: 800;
+}
+.home-live > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.home-party,
+.home-avatars {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.home-avatars {
+  gap: 0;
+  padding-left: 2px;
+  flex-shrink: 0;
+}
+.home-avatars > * + * {
+  margin-left: -5px;
+}
+.home-avatars .avatar,
+.home-avatar-extra {
+  border: 2px solid currentColor;
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+.home-avatar-extra {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--shade);
+  color: var(--ink);
+}
+.home-player-names {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.home-progress {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 318px);
+}
+.home-progress > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 14px;
+}
+.home-progress > div span {
+  color: #ffdb9a;
+}
+.home-progress progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  color: #e8ad57;
+  background: #ffffff2e;
+}
+.home-progress progress::-webkit-progress-bar {
+  background: #ffffff2e;
+}
+.home-progress progress::-webkit-progress-value {
+  background: #e8ad57;
+}
+.home-progress progress::-moz-progress-bar {
+  background: #e8ad57;
+}
+.home-replay {
+  width: 100%;
+  margin-top: 18px;
+  justify-content: flex-start;
+  padding: 13px 15px;
+  text-align: left;
+}
+.home-replay > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.home-replay small {
+  display: block;
+  color: var(--muted);
+  font-weight: 600;
+}
+.home-library {
+  margin-top: clamp(22px, 4.1vw, 45px);
+}
+.home-library-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.home-library h2 {
+  font-size: clamp(25px, 4vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+.home-catalog-link,
+.home-create {
+  background: transparent;
+  box-shadow: none;
+}
+.home-catalog-link {
+  padding: 4px 0 4px 8px;
+  border: 0;
+  gap: 7px;
+  text-align: right;
+  font-size: 14px;
+}
+.home-catalog-link svg {
+  width: 17px;
+}
+.home-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 12px;
+}
+.home-game {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  padding: 9px 13px 9px 9px;
+  justify-content: start;
+  border-radius: 18px;
+  min-height: 90px;
+  gap: 12px;
+}
+.home-game-art {
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 72px;
+  height: 72px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 13px;
+  display: grid;
+  background: color-mix(in srgb, var(--game-tone), #132a21 24%);
+}
+.home-game-art::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid #fff3d373;
+  border-radius: 50%;
+  transform: rotate(-24deg) scale(1.05, 1.25);
+}
+.home-game-card-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--game-tone), #171611 38%);
+  background: #fff1d2;
+  width: 32px;
+  height: 43px;
+  border-radius: 5px;
+  font:
+    700 24px/1 "Fraunces",
+    serif;
+  transform: rotate(-13deg);
+  box-shadow:
+    6px 3px 0 #ead6aeda,
+    0 4px 12px #11282255;
+}
+.home-game-card-face svg {
+  width: 19px;
+  height: 19px;
+}
+.home-game-label {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.home-game-label strong {
+  overflow-wrap: anywhere;
+  font:
+    700 21px/1.1 "Fraunces",
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+}
+.home-game-label small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.home-game-arrow {
+  width: 18px;
+  opacity: 0.8;
+}
+.home-create {
+  margin-top: 16px;
+  padding: 8px 13px;
+  border-style: dashed;
+  font-size: 14px;
+}
+.home-main :focus-visible,
+.home-header :focus-visible {
+  outline: 3px solid #bf9146;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .home-header nav {
+    height: 63px;
+    max-width: 580px;
+    width: 100%;
+  }
+  .home-main {
+    width: min(560px, calc(100% - 30px));
+    padding-top: 15px;
+  }
+  .home-hero {
+    min-height: 0;
+    border-radius: 23px;
+    align-items: end;
+  }
+  .home-hero::after {
+    inset: 7px;
+    border-radius: 18px;
+  }
+  .home-hero-picture {
+    inset: 0 0 auto;
+    height: 63%;
+    background-position: center 50%;
+  }
+  .home-hero-picture::after {
+    background: linear-gradient(
+      180deg,
+      transparent 20%,
+      #103f3221 53%,
+      #103f32 100%
+    );
+  }
+  .home-hero-content {
+    width: 100%;
+    padding: 152px 23px 24px;
+    gap: 11px;
+  }
+  .home-hero-active .home-hero-content {
+    padding-top: 116px;
+  }
+  .home-hero-active .home-hero-picture {
+    height: min(53%, 208px);
+  }
+  .home-hero-active .home-hero-picture::after {
+    background: linear-gradient(
+      180deg,
+      transparent 12%,
+      #103f3245 35%,
+      #103f32e8 63%,
+      #103f32 100%
+    );
+  }
+  .home-hero h1 {
+    font-size: clamp(40px, 10.4vw, 62px);
+  }
+  .home-hero p {
+    font-size: 15px;
+  }
+  .home-hero-suit {
+    display: none;
+  }
+  .home-start,
+  .home-hero-secondary {
+    min-height: 46px;
+  }
+  .home-hero-actions {
+    margin-top: 3px;
+  }
+  .home-game {
+    min-height: 75px;
+    padding: 8px 12px 8px 8px;
+  }
+  .home-game-art {
+    flex-basis: 57px;
+    height: 57px;
+  }
+  .home-game-card-face {
+    scale: 0.85;
+  }
+  .home-game-label strong {
+    font-size: 20px;
+  }
+  .home-games {
+    gap: 8px;
+  }
+  .home-library-heading {
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 365px) {
+  .home-header nav button:not(.brand) {
+    padding: 6px;
+    min-width: 42px;
+  }
+  .home-header {
+    padding-inline: 9px;
+  }
+  .home-main {
+    width: calc(100% - 22px);
+  }
+  .home-hero-content {
+    padding-inline: 18px;
+    padding-top: 137px;
+  }
+  .home-party {
+    flex-wrap: wrap;
+  }
+  .home-library h2 {
+    font-size: 24px;
+  }
+  .home-catalog-link {
+    font-size: 13px;
+  }
+}

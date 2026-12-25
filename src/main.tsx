@@ -47,6 +47,7 @@ import { CommunityPanel, ProposalForm } from "./CommunityPanel";
 import { Board } from "./board";
 import { Avatar } from "./art";
 import { GameForm, PlayerForm } from "./forms";
+import { Home } from "./Home";
 import { expectedRoundTotal, roundTotal } from "./roundTotal";
 import { EditRoundTotal, RoundTotalStatus } from "./RoundTotalView";
 
@@ -149,6 +150,10 @@ function App() {
   const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [query, search] = useState("");
   const [candidate, setCandidate] = useState<Match>();
+  const [atTable, setAtTable] = useState(false);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [atTable]);
   function refreshCatalog() {
     if (communityEnabled)
       void fetchGames()
@@ -192,7 +197,12 @@ function App() {
     commit({ current });
     close();
   }
-  function setup(game: Game, players?: Player[], reverse = false) {
+  function setup(
+    game: Game,
+    players?: Player[],
+    reverse = false,
+    openTable = true,
+  ) {
     if (
       playing &&
       !confirm("Remplacer la partie en cours et perdre ses scores ?")
@@ -200,6 +210,7 @@ function App() {
       return;
     U([]);
     change(create(game, players, reverse));
+    setAtTable(openTable);
   }
   const recent = s.recent?.length
     ? s.recent
@@ -230,11 +241,27 @@ function App() {
       ].slice(0, 5),
     });
     close();
+    setAtTable(true);
   }
   function pickGame() {
     search("");
     refreshCatalog();
     P("pick");
+  }
+  function availablePlayers(game: Game) {
+    return ps.length >= (game.min ?? 1) && ps.length <= (game.max ?? Infinity)
+      ? ps
+      : undefined;
+  }
+  function chooseGame(game: Game) {
+    setCandidate(
+      create(
+        game.id === g.id && !playing ? g : game,
+        availablePlayers(game),
+        m.reverse,
+      ),
+    );
+    P("wizard");
   }
   function swap(a: number, b: number) {
     const players = ps.slice();
@@ -287,6 +314,7 @@ function App() {
         current: create(g, ps, m.reverse),
       });
       I(0);
+      setAtTable(false);
       P("winner");
     } else {
       change(next, true);
@@ -352,20 +380,8 @@ function App() {
             <button
               className="grow start"
               onClick={() => {
-                const players =
-                  ps.length >= (x.min || 1) && ps.length <= (x.max || Infinity)
-                    ? ps
-                    : undefined;
-                if (page === "pick") {
-                  setCandidate(
-                    create(
-                      x.id === g.id && !playing ? g : x,
-                      players,
-                      m.reverse,
-                    ),
-                  );
-                  P("wizard");
-                } else setup(x, players, m.reverse);
+                if (!atTable || page === "pick") chooseGame(x);
+                else setup(x, availablePlayers(x), m.reverse);
               }}
             >
               <span className="badge" style={{ background: x.color }}>
@@ -428,7 +444,15 @@ function App() {
       )}
     </div>
   );
-  const home = () => P("home");
+  const home = () => {
+    setAtTable(false);
+    close();
+  };
+  const resume = () => {
+    if (!playing) return;
+    setAtTable(true);
+    close();
+  };
   const modal = (title: string, content: ReactNode) => (
     <Modal compact={page === "score"} key={page} title={title} close={close}>
       {content}
@@ -440,7 +464,7 @@ function App() {
     HistoryView = saved && interfaces.get(saved.game.id)?.History;
   return (
     <div className="app" data-theme={s.theme}>
-      <header>
+      <header className={atTable ? undefined : "home-header"}>
         <nav>
           <button className="brand" onClick={home}>
             <span className="mark">
@@ -448,7 +472,7 @@ function App() {
             </span>
             Tour de Table
           </button>
-          {!playing && (
+          {(!atTable || !playing) && (
             <button aria-label="Joueurs" onClick={() => P("profiles")}>
               <Users />
               <span>Joueurs</span>
@@ -467,7 +491,7 @@ function App() {
           <button aria-label="Paramètres" onClick={() => P("settings")}>
             <Settings />
           </button>
-          {playing && (
+          {atTable && playing && (
             <button
               aria-label="Annuler"
               disabled={!past.length}
@@ -488,162 +512,162 @@ function App() {
           Échec de sauvegarde locale. Exportez vos données avant de quitter.
         </aside>
       )}
-      <main>
-        <div className="toolbar">
-          <button
-            className="title"
-            onClick={() => {
-              search("");
-              if (!playing) refreshCatalog();
-              P(playing ? "menu" : "catalog");
-            }}
-          >
-            <span className="badge" style={{ background: g.color }}>
-              {g.icon}
-            </span>
-            {g.name}
-            {playing ? <Ellipsis /> : <ChevronDown />}
-          </button>
-          {!(playing && Play) && (
-            <div className="tabs">
-              {[false, true].map((list) => (
-                <button
-                  key={+list}
-                  aria-pressed={s.list === list}
-                  onClick={() => commit({ list })}
-                >
-                  {list ? <List /> : <span className="oval" />}
-                  {list ? "Liste" : "Table"}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        {playing && Play ? (
-          <Play key={m.id} m={m} change={change} finish={() => finish()} />
-        ) : (
-          <>
-            <Board
-              active={page === "score" || page === "seat" ? i : -1}
-              m={m}
-              list={s.list}
-              select={select}
-              goal={() => P("goal")}
-              swap={swap}
-            />
-            {playing && expected !== undefined && (
-              <RoundTotalStatus row={m.draft} expected={expected} />
+      {!atTable ? (
+        <Home
+          games={games}
+          current={playing ? m : undefined}
+          recent={recent[0]}
+          openCatalog={pickGame}
+          choose={chooseGame}
+          resume={resume}
+          replay={launch}
+          createGame={() => editGame(basic)}
+        />
+      ) : (
+        <main>
+          <div className="toolbar">
+            <button
+              className="title"
+              onClick={() => {
+                search("");
+                if (!playing) refreshCatalog();
+                P(playing ? "menu" : "catalog");
+              }}
+            >
+              <span className="badge" style={{ background: g.color }}>
+                {g.icon}
+              </span>
+              {g.name}
+              {playing ? <Ellipsis /> : <ChevronDown />}
+            </button>
+            {!(playing && Play) && (
+              <div className="tabs">
+                {[false, true].map((list) => (
+                  <button
+                    key={+list}
+                    aria-pressed={s.list === list}
+                    onClick={() => commit({ list })}
+                  >
+                    {list ? <List /> : <span className="oval" />}
+                    {list ? "Liste" : "Table"}
+                  </button>
+                ))}
+              </div>
             )}
-            <footer>
-              {!playing ? (
-                <>
-                  <div className="controls">
-                    <div className="counter">
+          </div>
+          {playing && Play ? (
+            <Play key={m.id} m={m} change={change} finish={() => finish()} />
+          ) : (
+            <>
+              <Board
+                active={page === "score" || page === "seat" ? i : -1}
+                m={m}
+                list={s.list}
+                select={select}
+                goal={() => P("goal")}
+                swap={swap}
+              />
+              {playing && expected !== undefined && (
+                <RoundTotalStatus row={m.draft} expected={expected} />
+              )}
+              <footer>
+                {!playing ? (
+                  <>
+                    <div className="controls">
+                      <div className="counter">
+                        <button
+                          aria-label="Retirer une place"
+                          disabled={!canRemove}
+                          onClick={() => remove(n - 1)}
+                        >
+                          <Minus />
+                        </button>
+                        {n} joueur{n > 1 ? "s" : ""}
+                        <button
+                          aria-label="Ajouter une place"
+                          disabled={!!g.max && n >= g.max}
+                          onClick={() => {
+                            let k = n;
+                            while (ps.some((x) => x.name === guest(k).name))
+                              k++;
+                            change(resize(m, [...ps, guest(k)]));
+                          }}
+                        >
+                          <Plus />
+                        </button>
+                      </div>
                       <button
-                        aria-label="Retirer une place"
-                        disabled={!canRemove}
-                        onClick={() => remove(n - 1)}
+                        onClick={() => change({ ...m, reverse: !m.reverse })}
                       >
-                        <Minus />
-                      </button>
-                      {n} joueur{n > 1 ? "s" : ""}
-                      <button
-                        aria-label="Ajouter une place"
-                        disabled={!!g.max && n >= g.max}
-                        onClick={() => {
-                          let k = n;
-                          while (ps.some((x) => x.name === guest(k).name)) k++;
-                          change(resize(m, [...ps, guest(k)]));
-                        }}
-                      >
-                        <Plus />
+                        {m.reverse ? <RotateCcw /> : <RotateCw />}
+                        {m.reverse ? "Antihoraire" : "Horaire"}
                       </button>
                     </div>
-                    <button
-                      onClick={() => change({ ...m, reverse: !m.reverse })}
-                    >
-                      {m.reverse ? <RotateCcw /> : <RotateCw />}
-                      {m.reverse ? "Antihoraire" : "Horaire"}
+                    <button className="primary" onClick={pickGame}>
+                      Nouvelle partie
+                      <ArrowRight />
                     </button>
-                  </div>
-                  <button className="primary" onClick={pickGame}>
-                    Nouvelle partie
-                    <ArrowRight />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button onClick={() => P("rounds")}>
-                    <BookOpen />
-                    Manches
-                  </button>
-                  {complete ? (
-                    <>
-                      {g.id !== "flip" && !Play && (
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => P("rounds")}>
+                      <BookOpen />
+                      Manches
+                    </button>
+                    {complete ? (
+                      <>
+                        {g.id !== "flip" && !Play && (
+                          <button
+                            disabled={!canValidate}
+                            onClick={() =>
+                              confirm("Terminer après cette manche ?") &&
+                              finish(true)
+                            }
+                          >
+                            Terminer
+                          </button>
+                        )}
                         <button
+                          className="primary"
                           disabled={!canValidate}
-                          onClick={() =>
-                            confirm("Terminer après cette manche ?") &&
-                            finish(true)
-                          }
+                          onClick={() => finish()}
                         >
-                          Terminer
+                          Valider la manche
+                          <Check />
                         </button>
-                      )}
-                      <button
-                        className="primary"
-                        disabled={!canValidate}
-                        onClick={() => finish()}
-                      >
-                        Valider la manche
-                        <Check />
+                      </>
+                    ) : (
+                      <button onClick={() => P("menu")}>
+                        <Ellipsis />
+                        Options
                       </button>
-                    </>
-                  ) : (
-                    <button onClick={() => P("menu")}>
-                      <Ellipsis />
-                      Options
-                    </button>
-                  )}
-                </>
+                    )}
+                  </>
+                )}
+              </footer>
+            </>
+          )}
+          {playing && (
+            <div className="links">
+              <button onClick={() => P("live-stats")}>Statistiques</button>
+            </div>
+          )}
+          {!playing && (
+            <div className="links">
+              <button onClick={() => launch(m)}>Lancer sur la table</button>
+              <button onClick={() => editGame(basic)}>
+                <Plus />
+                Créer un jeu
+              </button>
+              {recent.length > 0 && (
+                <button onClick={() => launch(recent[0])}>
+                  Rejouer avec les mêmes joueurs
+                </button>
               )}
-            </footer>
-          </>
-        )}
-        {playing && (
-          <div className="links">
-            <button onClick={() => P("live-stats")}>Statistiques</button>
-          </div>
-        )}
-        {!playing && (
-          <div className="links">
-            <button onClick={() => launch(m)}>Lancer sur la table</button>
-            <button onClick={() => editGame(basic)}>
-              <Plus />
-              Créer un jeu
-            </button>
-            {recent.length > 0 && (
-              <button onClick={() => launch(recent[0])}>
-                Rejouer avec les mêmes joueurs
-              </button>
-            )}
-          </div>
-        )}
-      </main>
-      {page === "home" &&
-        modal(
-          "Tour de Table",
-          <>
-            {playing && (
-              <button className="primary" onClick={close}>
-                Reprendre la partie
-              </button>
-            )}
-            <button onClick={pickGame}>Nouvelle partie</button>
-            {catalog}
-            <button onClick={() => P("profiles")}>Mes joueurs</button>
-          </>,
-        )}
+            </div>
+          )}
+        </main>
+      )}
       {(page === "catalog" || page === "pick") &&
         modal(
           "Choisir un jeu",
@@ -738,7 +762,10 @@ function App() {
               </button>
             )}
             <button onClick={() => setup(g, ps, m.reverse)}>Recommencer</button>
-            <button className="danger" onClick={() => setup(flip)}>
+            <button
+              className="danger"
+              onClick={() => setup(flip, undefined, false, false)}
+            >
               Abandonner la partie
             </button>
           </>,
